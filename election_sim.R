@@ -1,4 +1,10 @@
 
+library(tidyverse)
+library(dplyr)
+library(readr)
+
+set.seed(123)
+
 ## Import past election data from MIT Data-verse, import demographic data from IPUMS, import COVI data
 
 ## Data cleaning + merging
