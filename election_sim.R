@@ -25,7 +25,7 @@ data <- read_ipums_micro(ddi)
 
 # clean the census data set
 data_clean <- data %>%
-  select(-c(SAMPLE, SERIAL, CBSERIAL, HHWT, GQ, PERNUM, PERWT, RACED, EMPSTATD, EDUC)) %>%
+  select(-c(SERIAL, CBSERIAL, HHWT, GQ, PERNUM, PERWT, RACED, EMPSTATD, EDUC)) %>%
   filter(!CITIZEN %in% c(0, 9)) %>% # remove invalid inputs
   filter(!EMPSTAT %in% c(0,9)) %>% # remove invalid inputs
   filter(!EDUCD %in% c(000, 001, 999)) %>% # remove invalid inputs
@@ -155,8 +155,12 @@ covi <- covi %>%
                         "WY" = "Wyoming"
   ))
 
-# REVIEW THIS!!!
+
+## Data cleaning + merging
+## 
+##
 # merge voters and votes for turnout percentage calculations
+# REVIEW THIS!!!
 turnout <- inner_join(voters, votes, by = c("State", "Year"))
 turnout <- turnout %>%
   mutate(Turnout = Count / Registered * 100) %>% # percentage of registered voters who voted
@@ -167,53 +171,23 @@ turnout <- turnout %>%
 ggplot(turnout, aes(x = Year, y = State, fill = Turnout)) +
   geom_tile(color = "white") +
   scale_fill_gradient(low = "white", high = "steelblue") +
-  labs(
-    title = "Voter Turnout by State Across Presidential Elections",
-    x = "Election Year",
-    y = NULL,
-    fill = "Turnout (%)"
-  ) +
+  labs(title = "Voter Turnout by State Across Presidential Elections",
+    x = "Election Year", fill = "Turnout (%)") +
   theme_minimal()
-
 
 turnout <- left_join(turnout, covi, by = c("State", "Year"))
 
 
-model <- feols(
-  Turnout ~ COVI | State + Year,
-  data = turnout,
-  vcov = ~State
-)
-
-summary(model)
-
-model_pooled <- feols(
-  Turnout ~ COVI,
-  data = turnout,
-  vcov = ~State
-)
-
-model_state <- feols(
-  Turnout ~ COVI | State,
-  data = turnout,
-  vcov = ~State
-)
-
-model_twfe <- feols(
-  Turnout ~ COVI | State + Year,
-  data = turnout,
-  vcov = ~State
-)
-
-etable(model_pooled, model_state, model_twfe)
-
-## Data cleaning + merging
-## 
-##
-
 ## Build and check panel
 ##
 ##
+model <- feols(Turnout ~ COVI | State + Year, data = turnout, vcov = ~State)
+summary(model)
+
+# model_pooled <- feols(Turnout ~ COVI, data = turnout, vcov = ~State)
+# model_state <- feols(Turnout ~ COVI | State, data = turnout, vcov = ~State)
+# model_twfe <- feols(Turnout ~ COVI | State + Year, data = turnout, vcov = ~State)
+# etable(model_pooled, model_state, model_twfe)
 
 ## Run statistical tests
 ##
