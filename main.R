@@ -15,14 +15,14 @@ years <- c(2008, 2012, 2016, 2020, 2024)
 
 # replace file name
 if (!require("ipumsr")) stop("Reading IPUMS data into R requires the ipumsr package. It can be installed using the following command: install.packages('ipumsr')")
-ddi <- read_ipums_ddi("/Users/juliakostin/Downloads/usa_00003.xml")
+ddi <- read_ipums_ddi("/Users/juliakostin/Desktop/Fall 2026/usa_00003.xml")
 data <- read_ipums_micro(ddi)
 
 data_clean <- clean_census(data)
 
 # replace file names
-votes <- read.csv('/Users/juliakostin/Downloads/turnout/voter-turnout-count.csv')
-voters <- read.csv('/Users/juliakostin/Downloads/turnout/possible-voter-count.csv')
+votes <- read.csv('data/voter-turnout-count.csv')
+voters <- read.csv('data/possible-voter-count.csv')
 
 voters <- voters %>%
   filter(Year %in% years) %>%
@@ -35,7 +35,7 @@ votes <- votes %>%
   select(-c(Flag, Phase, Position))
 
 # replace file name
-covi <- read_excel("/Users/juliakostin/Desktop/Fall 2026/COVI Values 1996-2024 website.xlsx")
+covi <- read_excel("data/COVI Values 1996-2024 website.xlsx")
 covi <- covi %>%
   filter(year %in% years) %>%
   select(-c(statenu, InitialCOVI, InitialRank)) %>%
