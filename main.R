@@ -20,7 +20,6 @@ data <- read_ipums_micro(ddi)
 
 data_clean <- clean_census(data)
 
-# replace file names
 votes <- read.csv('data/voter-turnout-count.csv')
 voters <- read.csv('data/possible-voter-count.csv')
 
@@ -34,7 +33,6 @@ votes <- votes %>%
   filter(Position == "President") %>%
   select(-c(Flag, Phase, Position))
 
-# replace file name
 covi <- read_excel("data/COVI Values 1996-2024 website.xlsx")
 covi <- covi %>%
   filter(year %in% years) %>%
@@ -59,8 +57,7 @@ ggplot(turnout, aes(x = Year, y = State, fill = Turnout)) +
   ) +
   theme_minimal()
 
-models <- regression_one(turnout)
-models
+regression_one(turnout)
 
 # we use 2019 census data for the 2020 election; switching this to join properly
 demo_state$Year[demo_state$Year == 2019] <- 2020
@@ -71,4 +68,6 @@ turnout_full <- turnout %>%
 colSums(is.na(turnout_full[, c("white", "black", "other_race", "female", "college", "employed")]))
 
 regression_two(turnout_full)
+
+result <- robustness_check(turnout)
 
