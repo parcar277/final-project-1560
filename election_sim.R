@@ -229,7 +229,7 @@ economic_ind$STATE <- state_lookup$state[
   match(as.numeric(economic_ind$STATEFIP), state_lookup$statefip)
 ]
 
-## reordering for cleanliness
+## additional cleaning / reordering
 economic_ind <- economic_ind[, c(1, which(names(economic_ind) == "STATE"), 
                  which(names(economic_ind) != "STATE" & seq_along(economic_ind) != 1))]
 
