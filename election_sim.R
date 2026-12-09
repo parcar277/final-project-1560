@@ -245,11 +245,44 @@ summary <- economic_ind %>%
 
 summary <- left_join(summary, turnout, by = c("State", "Year"))
 
+summary <- summary %>% 
+  filter(State != "District of Columbia")
 
+## linear model regressing turnout on COVI score + economic indicator variables
 model2 <- lm(
   Turnout ~ COVI + MED_INCOME + UNEMPLOYED + HS_OR_LESS + factor(State) + factor(Year),
   data = summary
 )
+
+## predict function predicts turnout based on coefficients of above linear model
+summary$baseline_turnout <- predict(model2, newdata = summary)
+
+### ADD 1 TO COVI SCORE
+covi_plus_one <- summary %>%
+  mutate(COVI = COVI + 1)
+
+covi_plus_one$simulated_turnout <- predict(model2, newdata = covi_plus_one)
+
+covi_plus_one <- covi_plus_one %>%
+  mutate(turnout_diff = simulated_turnout-baseline_turnout)
+
+#### ALL COVI SCORES EQUAL
+covi_all_equal <- summary %>%
+  mutate(COVI = 2.2)
+
+covi_all_equal$simulated_turnout <- predict(model2, newdata = covi_all_equal)
+
+covi_all_equal <- covi_all_equal %>%
+  mutate(turnout_diff = simulated_turnout-baseline_turnout)
+
+#### INCOME INCREASED BY A FACTOR OF 1.6
+income_level_rises <- summary %>%
+  mutate(MED_INCOME = MED_INCOME * 1.6)
+
+income_level_rises$simulated_turnout <- predict(model2, newdata = income_level_rises)
+
+income_level_rises <- income_level_rises %>%
+  mutate(turnout_diff = simulated_turnout-baseline_turnout)
 
 ## Check robustness
 ##
