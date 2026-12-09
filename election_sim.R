@@ -15,6 +15,7 @@ install.packages("readxl")
 library(readxl)
 library(ggplot2)
 library(fixest)
+
 years_census <- c(2008, 2012, 2016, 2019, 2024)
 years <- c(2008, 2012, 2016, 2020, 2024)
 if (!require("ipumsr")) stop("Reading IPUMS data into R requires the ipumsr package. It can be installed using the following command: install.packages('ipumsr')")
@@ -206,6 +207,49 @@ summary(model)
 ## output: new turnout percentages, ideally higher/lower by a significant amount
 
 
+############################################################################
+############################################################################
+
+## create DF of educational attainment, employment, income level 
+economic_ind <- data_clean %>%
+  group_by(STATEFIP, YEAR) %>%
+  select(STATEFIP, YEAR, EDUCD, EMPSTAT, INCWAGE)
+
+## replaces state fip codes with state name in a new column
+state_lookup <- data.frame(
+  statefip = c(1, 2, 4, 5, 6, 8, 9, 10, 11, 12,
+               13, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+               24, 25, 26, 27, 28, 29, 30, 31, 32, 33,
+               34, 35, 36, 37, 38, 39, 40, 41, 42, 44,
+               45, 46, 47, 48, 49, 50, 51, 53, 54, 55, 56),
+  state = c(state.name[1:8], "District of Columbia", state.name[9:50])
+)
+
+economic_ind$STATE <- state_lookup$state[
+  match(as.numeric(economic_ind$STATEFIP), state_lookup$statefip)
+]
+
+## reordering for cleanliness
+economic_ind <- economic_ind[, c(1, which(names(economic_ind) == "STATE"), 
+                 which(names(economic_ind) != "STATE" & seq_along(economic_ind) != 1))]
+
+economic_ind$YEAR[economic_ind$YEAR == 2019] <- 2020
+
+summary <- economic_ind %>%
+  rename(State = STATE, Year = YEAR) %>%
+  group_by(STATEFIP, State, Year) %>%
+  summarize(N = n(), 
+            HS_OR_LESS = ( sum(EDUCD == "HS" | EDUCD == "Less than HS") ) / (sum(!is.na(EDUCD))),
+            UNEMPLOYED = ( sum(EMPSTAT == "Unemployed")) / (sum(!is.na(EMPSTAT))),
+            MED_INCOME = median(INCWAGE[!is.na(INCWAGE) & INCWAGE > 0]))  ## mean seems really low
+
+summary <- left_join(summary, turnout, by = c("State", "Year"))
+
+
+model2 <- lm(
+  Turnout ~ COVI + MED_INCOME + UNEMPLOYED + HS_OR_LESS + factor(State) + factor(Year),
+  data = summary
+)
 
 ## Check robustness
 ##
