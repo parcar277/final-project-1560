@@ -239,7 +239,7 @@ summary <- economic_ind %>%
   rename(State = STATE, Year = YEAR) %>%
   group_by(STATEFIP, State, Year) %>%
   summarize(N = n(), 
-            HS_OR_LESS = ( sum(EDUCD == "HS" | EDUCD == "Less than HS") ) / (sum(!is.na(EDUCD))),
+            HS_OR_LESS = ( sum(EDUCD == "HS" | EDUCD == "Less than HS") ) / (sum(!is.na(EDUCD))),  ## CHANGE TO COLLEGE
             UNEMPLOYED = ( sum(EMPSTAT == "Unemployed")) / (sum(!is.na(EMPSTAT))),
             MED_INCOME = median(INCWAGE[!is.na(INCWAGE) & INCWAGE > 0]))  ## mean seems really low
 
