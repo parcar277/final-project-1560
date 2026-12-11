@@ -284,6 +284,26 @@ income_level_rises$simulated_turnout <- predict(model2, newdata = income_level_r
 income_level_rises <- income_level_rises %>%
   mutate(turnout_diff = simulated_turnout-baseline_turnout)
 
+
+## building simulation function
+
+## STEPS:
+## build function that draws random coefficients for COVI, MED_INCOME, UNEMPLOYED, HS_OR_LESS 
+## per hypothetical situation (income_level_rises, all_covi_equal, free_college, etc.)
+## put these random numbers back into model2
+## simulate turnout N times per hypothetical
+## output: summary table/list containing avg turnout, SD/SE, CI, probability that turnout increases
+## need to add code to see increases in 
+
+
+############################################################################
+############################################################################
+
+
+
+
+
+
 ## Check robustness
 ##
 ##
@@ -291,3 +311,10 @@ income_level_rises <- income_level_rises %>%
 ## Create figures + tables
 ##
 ##
+
+
+
+
+
+
+
