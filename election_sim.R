@@ -295,6 +295,19 @@ income_level_rises <- income_level_rises %>%
 ## output: summary table/list containing avg turnout, SD/SE, CI, probability that turnout increases
 ## need to add code to see increases in 
 
+set.seed(67)
+
+coef_list<-rbinom(1000, model2$coefficients, 0.9)
+
+new_summary <- summary %>%
+  mutate(COEF = coef_list$num) 
+
+new_summary$simulated_turnout <- predict(model2, newdata = new_summary)
+
+
+
+
+
 
 ############################################################################
 ############################################################################
