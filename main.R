@@ -14,7 +14,7 @@ source("functions.R")
 years_census <- c(2008, 2012, 2016, 2019, 2024)
 years <- c(2008, 2012, 2016, 2020, 2024)
 
-# PRIVATE CENSUS DATA LOADING
+# PRIVATE CENSUS DATA LOADING - COMMENT THIS OUT IF YOU ARE NOT PARIS OR JULIA
 # load census data - contains the following variables:
 # STATEFIP, AGE, SEX, RACE, Educational Attainment (EDUC), Employment Status (EMPSTAT),
 # and Income (INCWAGE)
@@ -25,8 +25,8 @@ data <- read_ipums_micro(ddi)
 # subset_df <- data[sample(nrow(data), size = 10000), ]
 
 
-# PUBLIC CENSUS DATA LOADING:
-data <- read.csv('data/census.csv')
+# PUBLIC CENSUS DATA LOADING: USE THIS IF YOU ARE NOT PARIS OR JULIA
+# data <- read.csv('data/census.csv')
 
 # clean census data - function in functions.R
 data_clean <- clean_census(data)
