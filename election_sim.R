@@ -346,7 +346,6 @@ simulate_to <- function(reg_model,
   ## creates data frame of summary statistics of all simulations ran
   turnout_summary<-data.frame(state        = past_data$State,
                               year         = past_data$Year,
-                              
                               mean_turnout = rowMeans(simulations),
                               sd_turnout   = apply(simulations, 1, sd),
                               lower_CI     = apply(simulations, 1, quantile, 0.025),
