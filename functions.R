@@ -167,6 +167,8 @@ regression_one <- function(turnout){
   return(models)
 }
 
+# MAKE THIS MORE DRAFT
+
 #' @description
 #' FILL THIS IN LATER
 #' @param turnout_full data frame with voting and census data

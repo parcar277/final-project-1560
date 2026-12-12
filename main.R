@@ -14,13 +14,19 @@ source("functions.R")
 years_census <- c(2008, 2012, 2016, 2019, 2024)
 years <- c(2008, 2012, 2016, 2020, 2024)
 
-# REPLACE FILE NAME
+# PRIVATE CENSUS DATA LOADING
 # load census data - contains the following variables:
 # STATEFIP, AGE, SEX, RACE, Educational Attainment (EDUC), Employment Status (EMPSTAT),
 # and Income (INCWAGE)
-if (!require("ipumsr")) stop("Reading IPUMS data into R requires the ipumsr package. It can be installed using the following command: install.packages('ipumsr')")
-ddi <- read_ipums_ddi("/Users/juliakostin/Desktop/Fall 2026/usa_00003.xml")
+if (!require("ipumsr")) stop("Reading IPUMS data into R requires the ipumsr package.
+                             It can be installed using the following command: install.packages('ipumsr')")
+ddi <- read_ipums_ddi("/Users/juliakostin/Desktop/Fall 2026/Stat 1560/usa_00003.xml")
 data <- read_ipums_micro(ddi)
+# subset_df <- data[sample(nrow(data), size = 10000), ]
+
+
+# PUBLIC CENSUS DATA LOADING:
+data <- read.csv('data/census.csv')
 
 # clean census data - function in functions.R
 data_clean <- clean_census(data)
@@ -79,7 +85,7 @@ demo_state$Year[demo_state$Year == 2019] <- 2020
 # merge the data frames
 turnout_full <- turnout %>%
   left_join(demo_state, by = c("State", "Year"))
-# check merge worked properly
+# check merge worked properly --> TURN THIS INTO STOP IF NOT
 colSums(is.na(turnout_full[, c("white", "black", "other_race", "female", "college", "employed")]))
 
 # CHECK THE OUTPUT OF THIS; I STILL THINK I WANT TO ACCESS THE ACTUAL MODELS
