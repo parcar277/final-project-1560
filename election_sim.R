@@ -21,8 +21,10 @@ years <- c(2008, 2012, 2016, 2020, 2024)
 if (!require("ipumsr")) stop("Reading IPUMS data into R requires the ipumsr package. It can be installed using the following command: install.packages('ipumsr')")
 
 # import the census dataset
-ddi <- read_ipums_ddi("~/STAT1560/final project/usa_00008.xml")
-data <- read_ipums_micro(ddi)
+# ddi <- read_ipums_ddi("~/STAT1560/final project/usa_00008.xml")
+# data <- read_ipums_micro(ddi)
+
+data <- read.csv('data/census.csv')
 
 # clean the census data set
 data_clean <- data %>%
@@ -72,10 +74,8 @@ hist(data_clean$AGE)
 hist(log(data_clean$INCWAGE))
 
 # import voting and voter eligibility data
-# votes <- read.csv('/Users/juliakostin/Downloads/turnout/voter-turnout-count.csv')
-# voters <- read.csv('/Users/juliakostin/Downloads/turnout/possible-voter-count.csv')
-votes <- read.csv("~/STAT1560/final project/turnout/voter-turnout-count.csv")
-voters <- read.csv("~/STAT1560/final project/turnout/possible-voter-count.csv")
+votes <- read.csv('data/voter-turnout-count.csv')
+voters <- read.csv('data/possible-voter-count.csv')
 
 # clean eligible voters
 voters <- voters %>%
@@ -90,8 +90,7 @@ votes <- votes %>%
 
 
 # import and clean cost of voting data
-# covi <- read_excel("/Users/juliakostin/Desktop/Fall 2026/COVI Values 1996-2024 website.xlsx")
-covi <- read_excel("~/STAT1560/final project/COVI Values 1996-2024 website.xlsx")
+covi <- read_excel("data/COVI Values 1996-2024 website.xlsx")
 
 covi <- covi %>% 
   filter(year %in% years) %>% 
@@ -165,7 +164,6 @@ covi <- covi %>%
 ## 
 ##
 # merge voters and votes for turnout percentage calculations
-# REVIEW THIS!!!
 turnout <- inner_join(voters, votes, by = c("State", "Year"))
 turnout <- turnout %>%
   mutate(Turnout = Count / Registered * 100) %>% # percentage of registered voters who voted
@@ -341,8 +339,7 @@ simulate_to <- function(reg_model,
 
 }
 
-results<-
-simulate_to(reg_model = model2,
+results<-simulate_to(reg_model = model2,
                   past_data = summary,
                   n_sim = 5,
                   treatment_var = "UNEMPLOYED",
