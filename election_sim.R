@@ -193,9 +193,6 @@ summary(model)
 # model_twfe <- feols(Turnout ~ COVI | State + Year, data = turnout, vcov = ~State)
 # etable(model_pooled, model_state, model_twfe)
 
-## Run statistical tests
-##
-##
 
 ## Simulate election.
 
@@ -239,8 +236,8 @@ summary <- economic_ind %>%
   rename(State = STATE, Year = YEAR) %>%
   group_by(STATEFIP, State, Year) %>%
   summarize(N = n(), 
-            HS_OR_LESS = ( sum(EDUCD == "HS" | EDUCD == "Less than HS") ) / (sum(!is.na(EDUCD))),  ## CHANGE TO COLLEGE
-            UNEMPLOYED = ( sum(EMPSTAT == "Unemployed")) / (sum(!is.na(EMPSTAT))),
+            COLLEGE = ( sum(EDUCD == "Bachelors" | EDUCD == "Masters" | EDUCD == "Doctorate") ) / (sum(!is.na(EDUCD))),  ## CHANGE TO COLLEGE
+            UNEMPLOYED = ( sum(EMPSTAT == "Unemployed") ) / (sum(!is.na(EMPSTAT))),
             MED_INCOME = median(INCWAGE[!is.na(INCWAGE) & INCWAGE > 0]))  ## mean seems really low
 
 summary <- left_join(summary, turnout, by = c("State", "Year"))
@@ -249,7 +246,7 @@ summary <- summary %>%
   filter(State != "District of Columbia")
 
 ## FE-OLS model regressing turnout on COVI score + economic indicator variables
-model2 <- feols(Turnout ~ COVI + MED_INCOME + UNEMPLOYED + HS_OR_LESS | State + Year, data = summary, vcov = ~State)
+model2 <- feols(Turnout ~ COVI + MED_INCOME + UNEMPLOYED + COLLEGE | State + Year, data = summary, vcov = ~State)
 
 
 ## predict function predicts turnout based on coefficients of above model
@@ -267,7 +264,7 @@ covi_plus_one$simulated_turnout <- predict(model2, newdata = covi_plus_one) # pr
 covi_plus_one <- covi_plus_one %>%
   mutate(turnout_diff = simulated_turnout-baseline_turnout)
 
-#### ALL COVI SCORES EQUAL
+### ALL COVI SCORES EQUAL
 covi_all_equal <- summary %>%
   mutate(COVI = 2.2)
 
@@ -276,7 +273,7 @@ covi_all_equal$simulated_turnout <- predict(model2, newdata = covi_all_equal)
 covi_all_equal <- covi_all_equal %>%
   mutate(turnout_diff = simulated_turnout-baseline_turnout)
 
-#### INCOME INCREASED BY A FACTOR OF 1.6
+### INCOME INCREASED BY A FACTOR OF 1.6
 income_level_rises <- summary %>%
   mutate(MED_INCOME = MED_INCOME * 1.6)
 
@@ -289,35 +286,51 @@ income_level_rises <- income_level_rises %>%
 ## building simulation function
 
 ## STEPS:
-## build function that draws random coefficients for COVI, MED_INCOME, UNEMPLOYED, HS_OR_LESS 
+## build function that draws random coefficients for COVI, MED_INCOME, UNEMPLOYED, COLLEGE 
 ##   per hypothetical situation (income_level_rises, all_covi_equal, free_college, etc.)
 ## put these random numbers back into model2
 ## simulate turnout N times per hypothetical
 ## output: summary table/list containing avg turnout, SD/SE, CI, probability that turnout increases
-## need to add code to see increases in other populations?
+## need to add code to see increases in other variables
 
-set.seed(67)
-
-## creates list of random COVI coefficients drawn from a normal distribution of COVI's
-##    accesses the COVI coefficient for the mean and the root of the variance in the model for the SD
+## TEST: creates list of random COVI coefficients drawn from a normal distribution of COVI's
+##       accesses the COVI coefficient for the mean and the root of the variance in the model for the SD
 coef_list<-rnorm(1000, mean=coef(model2)["UNEMPLOYED"], sd=sqrt(vcov(model2)["UNEMPLOYED", "UNEMPLOYED"]))
 
 
-## FUNCTION
+#' Simulate voter turnout
+#' 
+#' @description Creates N simulations of a state-level economic change to measure the average effect 
+#' on voter turnout in each state for each election year
+#' 
+#' @param reg_model Fixed effects model of relationship between state-level Turnout, COVI, 
+#' median income, unemployment rate, and educational attainment
+#' @param past_data Data-set measuring state-level voting statistics and above economic indicatoris
+#' @param n_sim Number of simulations to run
+#' @param treatment_var Adjusted treatment variable: MED_INCOME, UNEMPLOYED, COLLEGE
+#' @param treatment Numerical, multiplicative adjustment to treatment variable
+#' 
+#' @result Named list simulations, containing turnout results of all state-year simulations
+#' @result Named list turnout_summary, containing average turnout, standard deviation, and 95% confidence interval
+
 simulate_to <- function(reg_model, 
-                              past_data, 
-                              n_sim, 
-                              treatment_var, 
-                              treatment) {
+                        past_data, 
+                        n_sim, 
+                        treatment_var, 
+                        treatment) {
   
+  ## accesses the coefficient of interest in the regression model
   var_coef <- coef(reg_model)[treatment_var]
   sd_coef <- sqrt(vcov(reg_model)[treatment_var, treatment_var])
     
-  new_data <-past_data
-    new_data[[treatment_var]] <- new_data[[treatment_var]] + treatment
+  ## creates new dataset, including the change in the treatment variable
+  new_data <- past_data
+  new_data[[treatment_var]] <- new_data[[treatment_var]] * treatment
   
+  ## predicts column of new turnout based on treatment
   prediction <- predict(reg_model, newdata = new_data)
   
+  ## stores all simulations of treatment variable adjustment, drawing coefficients from its sampling distribution for each simulation
   simulations <- replicate(n_sim, {
     
     random <- rnorm(1, mean = var_coef, sd = sd_coef)
@@ -326,9 +339,11 @@ simulate_to <- function(reg_model,
     simulated_turnout
   })
   
+  ## names all rows and columns
   rownames(simulations)<-paste(past_data$State, past_data$Year, sep = "_")
   colnames(simulations)<-paste0("Simulation_", 1:ncol(simulations))
   
+  ## creates data frame of summary statistics of all simulations ran
   turnout_summary<-data.frame(state        = past_data$State,
                               year         = past_data$Year,
                               
@@ -341,12 +356,15 @@ simulate_to <- function(reg_model,
 
 }
 
+set.seed(67)
+
+### UNEMPLOYMENT INCREASES BY 3 PERCENT
 results<-
 simulate_to(reg_model = model2,
                   past_data = summary,
                   n_sim = 5,
                   treatment_var = "UNEMPLOYED",
-                  treatment = 0.03)
+                  treatment = 1.03)
 
 results$simulations
 results$turnout_summary
@@ -354,14 +372,6 @@ results$turnout_summary
 ############################################################################
 ############################################################################
 
-
-
-
-
-
-## Check robustness
-##
-##
 
 ## Create figures + tables
 ##
