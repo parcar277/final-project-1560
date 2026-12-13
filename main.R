@@ -9,14 +9,14 @@ library(fixest)
 library(ipumsr)
 library(survey)
 
-# MAKE THIS WORK :)
-source("functions.R")
+source("clean_functions.R")
+source("regression_functions.R")
 
 set.seed(123)
 years_census <- c(2008, 2012, 2016, 2019, 2024)
 years <- c(2008, 2012, 2016, 2020, 2024)
 
-# PRIVATE CENSUS DATA LOADING - COMMENT THIS OUT IF YOU ARE NOT PARIS OR JULIA
+# PRIVATE CENSUS DATA LOADING - REMOVE THIS BEFORE FINAL SUBMISSION?
 # load census data - contains the following variables:
 # STATEFIP, AGE, SEX, RACE, Educational Attainment (EDUC), Employment Status (EMPSTAT),
 # and Income (INCWAGE)
@@ -24,13 +24,13 @@ if (!require("ipumsr")) stop("Reading IPUMS data into R requires the ipumsr pack
                              It can be installed using the following command: install.packages('ipumsr')")
 ddi <- read_ipums_ddi("/Users/juliakostin/Desktop/Fall 2026/Stat 1560/usa_00003.xml")
 data <- read_ipums_micro(ddi)
-subset_df <- data[sample(nrow(data), size = 10000), ]
+# subset_df <- data[sample(nrow(data), size = 10000), ]
 
 # PUBLIC CENSUS DATA LOADING: USE THIS IF YOU ARE NOT PARIS OR JULIA
 # data <- read.csv('data/census.csv')
 
-
-data_clean <- clean_census(subset_df) # clean census data - function in functions.R
+# handle census data
+data_clean <- clean_census(data)
 demo_state <- estimate_sample(data_clean) # adjusts for survey design
 
 votes <- read.csv('data/voter-turnout-count.csv') # voting data
@@ -40,7 +40,7 @@ covi <- read_excel("data/COVI Values 1996-2024 website.xlsx") # cost of voting d
 # combine the two voting data sets in a function in functions.R
 turnout <- clean_df(voters, votes, covi) 
 
-# heatmap of voter turnouts by state to examine for initial patterns
+# heatmap of voter turnouts by state to examine for initial patterns - KEEP OR REMOVE?
 ggplot(turnout, aes(x = Year, y = State, fill = Turnout)) +
   geom_tile(color = "white") +
   scale_fill_gradient(low = "white", high = "steelblue") +
@@ -52,46 +52,46 @@ ggplot(turnout, aes(x = Year, y = State, fill = Turnout)) +
 # REGRESSION ANALYSIS
 
 # run a robustness check EXPLAIN WHY
-result <- robustness_check(turnout)
+rc <- robustness_check(turnout)
+coefplot(rc$models, keep = "COVI") # what is this and shoul di use this for other functions?
 
 # run the first panel regression on turnout data; outputs a table comparing models
 r1 <- regression_one(turnout)
 r1$table
 r1$mde$mde_per_sd # minimum detectable effect
 
-# do i have to keep the se??
+# combine census and turnout data
 panel <- turnout %>%
   left_join(demo_state, by = c("State", "Year")) %>%
-  # predict drops NA rows, which would misalign the simulation, so drop them up front
+  # drop NA values before predictions and simulations
   filter(if_all(c(Turnout, COVI, med_income, employed, college), ~ !is.na(.x)))
 
 
-# check merge worked properly
+# check to ensure merge worked properly
 stopifnot(all(colSums(is.na(panel[, c("white", "black", "female", "college", 
                                       "employed", "med_income")])) == 0))
 
-# run the second panel regression on the turnout data with the census data
+# run the second panel regression on full data set
+# UPDATE THESE TO LOOK AT REGISTRATION AND COND-REG TOO
 r2 <- regression_two(panel, mid_vars = c("white", "female"), extra_vars = c("college", "employed"))
 r2$table
 regression_two(panel, mid_vars = "college", extra_vars = c("employed", "med_income"))
 model2 <- regression_two(panel, extra_vars = c("med_income", "college", "employed"))
 
-names(model2$models) # fix this
-m_full <- r2$models[["Middle"]] 
-
 # COUNTERFACTUAL SCENARIOS
-panel$baseline_turnout <- predict(m_full, newdata = panel)
+m2 <- model2$models[["Controls"]] 
+panel$baseline_turnout <- predict(m2, newdata = panel)
 panel$change <- panel$Turnout - panel$baseline_turnout   # observed vs. fitted
 plot(panel$change)
 
-# what are we actually doing with these? can i use map instead of run_scenario? depends on desired output
-covi_plus_one <- run_scenario(panel, function(d) mutate(d, COVI = COVI + 1))
-covi_all_equal <- run_scenario(panel, function(d) mutate(d, COVI = 2.2))
-income_level_rises <- run_scenario(panel, function(d) mutate(d, MED_INCOME = MED_INCOME * 1.6))
-employment_up_3pts <- run_scenario(panel, function(d) mutate(d, employed = employed + 3))
-# purrr::map(r2$models, predict, newdata = panel)
+# what are we actually doing with these?
+covi_plus_one <- run_scenario(m2, panel, function(d) mutate(d, COVI = COVI + 1))
+covi_all_equal <- run_scenario(m2, panel, function(d) mutate(d, COVI = 2.2))
+income_level_rises <- run_scenario(m2, panel, function(d) mutate(d, MED_INCOME = MED_INCOME * 1.6))
+employment_up_3pts <- run_scenario(m2, panel, function(d) mutate(d, employed = employed + 3))
 
-## 2020 stuff - add to robustness check? 
+
+## 2020 stuff - add to robustness check? should i do all three dep vars?
 chg <- panel %>%
   filter(Year %in% c(2016, 2020)) %>%
   select(State, Year, COVI) %>%

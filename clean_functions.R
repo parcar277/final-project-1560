@@ -43,7 +43,7 @@ clean_census <- function(data){
            black = as.numeric(RACE == 2),
            other_race = as.numeric(!RACE %in% c(1, 2)),
            college  = as.numeric(EDUC >= 10),
-           employed = as.numeric(EMPSTAT == 1)) # why did i put this in?
+           employed = as.numeric(EMPSTAT == 1))
   
   # we use 2019 census data for the 2020 election; switching this to merge dfs properly
   data_clean$YEAR[data_clean$YEAR == 2019] <- 2020
@@ -52,7 +52,10 @@ clean_census <- function(data){
 }
 
 #' @description adjusts the census data for its survey design
-#' 
+#'    calculates the adjusted means for all key variables for each-state year
+#'    and weighted median for income
+#' @param census dataset
+#' @return survey-design adjusted census data with one row for each state-year
 estimate_sample <- function(census){
   options(survey.lonely.psu = "adjust")
   # creates survey and cluster ids
@@ -77,12 +80,14 @@ estimate_sample <- function(census){
     filter(!is.na(income), income >0, !is.na(PERWT)) %>%
     group_by(state, YEAR) %>%
     summarise(med_income = {
-      o <- order(income)
-      x <- income[o]
-      w <- PERWT[o]
+      o <- order(income) # order income to identify point where cumulative weight reaches 50%
+      x <- income[o] # apply order to states
+      w <- PERWT[o] # apply order weights
       x[which(cumsum(w) >= sum(w) / 2)[1]] / 1000
     }, .groups = "drop")
+  # finds where cumulative weight is at least half of the total and selects the first qualifying observation
   
+  # adds median income to final data set
   demo_state <- demo_state %>%
     left_join(med_income, by = c("state", "YEAR")) %>%
     rename(State = state, Year = YEAR)
@@ -151,40 +156,42 @@ clean_df <- function(voters, votes, covi){
 }
 
 
-# MAKE THIS MORE DRAFT
-
-
-#' @description
-#' FILL THIS IN
-#' @param turnout voting turnout data
-#' @return UPDATE THIS
-robustness_check <- function(turnout){
+#' @description Robustness checks for the COVI-turnout relationship (all models
+#' VEP-weighted, with state and year fixed effects and state-clustered errors):
+#'  1. baseline
+#'  2. baseline without the COVID election year
+#'  3. baseline on the lead-COVI sample (so models 3 and 4 are comparable)
+#'  4. placebo: adds next election's COVI. Future rules shouldn't change current
+#'     turnout, so its coefficient should be near zero
+#'  5. placebo again, dropping the election just before the COVID year, whose
+#'     "next" COVI is the COVID-adjusted score
+#' @param turnout data frame with State, Year, Turnout, COVI, VEP
+#' @param step    years between elections (4 for presidential)
+#' @param covid_year election year whose COVI reflects COVID adjustments
+#' @return list with `models` and `table`
+robustness_check <- function(turnout, step = 4, covid_year = 2020) {
+  
   turnout <- turnout %>%
     arrange(State, Year) %>%
-    mutate(log_elig = log(VEP))%>%
     group_by(State) %>%
-    mutate(covi_lead = lead(COVI), # COVI at the *next* election (placebo timing)
-           covi_lag = lag(COVI)) %>%
+    mutate(covi_lead = if_else(lead(Year) == Year + step, lead(COVI), NA_real_)) %>%
     ungroup()
   
-  m_base <- feols(Turnout ~ COVI | State + Year, 
-                  data = turnout, weights = ~VEP, cluster = ~State)
+  lead_sample <- filter(turnout, !is.na(covi_lead))
+  ## Future laws should not change *current* turnout. 
+  # Include next election's COVI should get a coefficient near zero
   
-  m_no2020 <- feols(Turnout ~ COVI | State + Year, 
-                    data = turnout, subset = ~Year != 2020, weights = ~VEP, cluster = ~State)
+  models <- list(
+    "Base" = fit_twfe("Turnout", "COVI", turnout, weights = ~VEP),
+    "No 2020" = fit_twfe("Turnout", "COVI", filter(turnout, Year != covid_year),
+                                     weights = ~VEP),
+    "Base (lead sample)"  = fit_twfe("Turnout", "COVI", lead_sample, weights = ~VEP),
+    "Leading COVI"        = fit_twfe("Turnout", "COVI + covi_lead", lead_sample, weights = ~VEP),
+    "Leading, no pre-COVID" = fit_twfe("Turnout", "COVI + covi_lead",
+                                       filter(lead_sample, Year != covid_year - step),
+                                       weights = ~VEP)
+  )
   
-  table <- etable(m_base, m_no2020,
-                  headers = c("Weighted", "Weighted, no 2020"))
-  
-  
-  ## Future laws should not change *current* turnout. We include next election's COVI
-  ## alongside current COVI. The lead coefficient should be near zero.
-  m_lead <- feols(Turnout ~ COVI + covi_lead | State + Year,
-                  data = turnout, weights = ~VEP, cluster = ~State)
-  summary <- summary(m_lead)
-  
-  # measures the association between next election's COVI and current election's turnout, 
-  # controlling for current COVI and the fixed effects
-  
-  return(list(table, summary))
+  list(models = models,
+       table  = etable(models, headers = names(models), fitstat = ~ n + r2 + wr2))
 }

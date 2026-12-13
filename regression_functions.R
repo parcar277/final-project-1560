@@ -1,5 +1,3 @@
-library(fixest)
-
 #' @description Minimum detectable effect (80% power, 5% significance) for a
 #' coefficient, expressed per one-standard-deviation change in the regressor.
 #' @param model a single fixest model
@@ -14,13 +12,12 @@ mde_for <- function(model, data, mult = 2.8) {
 }
 
 #' @description Two-way (state + year) fixed effects with state-clustered SEs.
-#' Thin wrapper so every model in the project shares the same FE, clustering,
-#' and weighting conventions.
+#' helper so all models share the same FE, clustering, and weighting conventions.
 #' @param outcomes character vector of dependent variables
 #' @param rhs right-hand side as a string
 #' @param data data frame
 #' @param weights NULL for unweighted, or a one-sided formula such as ~VEP
-#' @return fixest object
+#' @return model as a fixest object
 fit_twfe <- function(outcomes, rhs, data, weights = NULL) {
   # creates the left hand side of the formula
   lhs <- if(length(outcomes) > 1) {
@@ -33,7 +30,7 @@ fit_twfe <- function(outcomes, rhs, data, weights = NULL) {
   feols(fml, data = data, weights = weights, vcov = ~State)
 }
 
-#' @description How is voting accessibility (COVI) related to turnout?
+#' @description How is COVI related to turnout?
 #' Compares (1) an unweighted baseline, where every state-year counts equally,
 #' with (2) VEP-weighted models, where larger eligible populations count more,
 #' for three outcomes: overall turnout (votes / VEP), registration rate
@@ -52,7 +49,7 @@ regression_one <- function(turnout) {
   
   tab <- etable(models, headers = names(models), fitstat = ~ n + r2 + wr2)
   
-  # ADD THIS
+  # ADD THIS??
   # m_full <- feols(Turnout ~ COVI + reg_rate | State + Year, 
                   #                                 data = turnout, weights = ~VEP, cluster = ~State)
   return(list(models = models, table = tab, mde = mde_for(unweighted, turnout)))
@@ -72,33 +69,33 @@ regression_two <- function(turnout_full, dep_var = "Turnout", mid_vars = NULL, e
   if (length(missing_vars) > 0){
     stop("Not in data: ", paste(missing_vars))
   }
-  # ADD CHECK FOR DEP VAR
-  
-  # csw0() = cumulative stepwise, including the no-controls baseline 
-  # CHECK THIS
+  if(length(dep_var) > 1){
+    stop("Too many dependent variables")
+  }
   if (length(mid_vars) == 0 && length(extra_vars) == 0) {
     stop("Provide at least one of mid_vars or extra_vars.")
   }
   
-  # csw0() adds each non-empty group cumulatively
+  # csw0() = cumulative stepwise, including the no-controls baseline
   stages <- Filter(length, list(mid_vars, extra_vars)) # removes elements of length 0
   stages <- vapply(stages, paste, character(1), collapse = " + ") # convert to formula string
   rhs <- paste0("COVI + csw0(", paste(stages, collapse = ", "), ")") # construct rhs
   
-  # run the regressions with helper function - MAKE THIS WORK WITH MULTIPLE DEP VARS
+  # run the regressions with helper function
   multi <- fit_twfe(dep_var, rhs, turnout_full, weights = ~VEP)
   
-  labels <- c("Baseline", "Middle", "All Controls")[seq_along(as.list(multi))]
+  labels <- c("Baseline",
+              if (length(stages) == 1) "Controls" else c("Middle", "All Controls"))
   models <- setNames(as.list(multi), labels)
   
   return(list(models = models,
-       table  = etable(models, headers = names(models))))
+       table = etable(models, headers = names(models))))
 }
 
 # ADD DOCUMENTAITON HERE
-run_scenario <- function(data, modify) {
+run_scenario <- function(model, data, modify) {
   out <- modify(data)
-  out$simulated_turnout <- predict(model2, newdata = out)
+  out$simulated_turnout <- predict(model, newdata = out)
   out$turnout_diff <- out$simulated_turnout - out$baseline_turnout
   out
 }
