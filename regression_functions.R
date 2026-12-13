@@ -1,0 +1,94 @@
+library(fixest)
+
+#' @description Minimum detectable effect (80% power, 5% significance) for a
+#' coefficient, expressed per one-standard-deviation change in the regressor.
+#' @param model a single fixest model
+#' @param data data frame the model was estimated on
+#' @param mult power multiplier on the standard error (2.8 is 80% power at alpha = .05)
+#' @return named list: mde_per_unit (in outcome units per 1 unit of var),
+#'         mde_per_sd (in outcome units per 1 SD of var)
+mde_for <- function(model, data, mult = 2.8) {
+  per_unit <- unname(mult * se(model)["COVI"]) # multiplies standard error by power
+  list(mde_per_unit = per_unit,
+       mde_per_se = per_unit * sd(data[["COVI"]], na.rm = TRUE))
+}
+
+#' @description Two-way (state + year) fixed effects with state-clustered SEs.
+#' Thin wrapper so every model in the project shares the same FE, clustering,
+#' and weighting conventions.
+#' @param outcomes character vector of dependent variables
+#' @param rhs right-hand side as a string
+#' @param data data frame
+#' @param weights NULL for unweighted, or a one-sided formula such as ~VEP
+#' @return fixest object
+fit_twfe <- function(outcomes, rhs, data, weights = NULL) {
+  # creates the left hand side of the formula
+  lhs <- if(length(outcomes) > 1) {
+    paste0("c(", paste(outcomes, collapse = ", "), ")")
+  } else {
+      outcomes
+  }
+  # converts given independent variables into formula
+  fml <- as.formula(paste(lhs, "~", rhs, "| State + Year"))
+  feols(fml, data = data, weights = weights, vcov = ~State)
+}
+
+#' @description How is voting accessibility (COVI) related to turnout?
+#' Compares (1) an unweighted baseline, where every state-year counts equally,
+#' with (2) VEP-weighted models, where larger eligible populations count more,
+#' for three outcomes: overall turnout (votes / VEP), registration rate
+#' (registered / VEP), and conditional turnout (votes / registered).
+#' All models use state and year fixed effects and state-clustered errors.
+#' @param turnout data frame produced by clean_df()
+#' @return list with models (named list of fixest models), table (etable
+#'         output), and mde (minimum detectable effect of the baseline model)
+regression_one <- function(turnout) {
+  unweighted <- fit_twfe("Turnout", "COVI", turnout)
+  weighted <- fit_twfe(c("Turnout", "Registration", "cond_turnout"), "COVI",
+                       turnout, weights = ~VEP)
+  
+  models <- c(list(Unweighted = unweighted), setNames(as.list(weighted),
+                                                      c("Weighted", "Registration", "Conditional Turnout")))
+  
+  tab <- etable(models, headers = names(models), fitstat = ~ n + r2 + wr2)
+  
+  return(list(models = models, table = tab, mde = mde_for(unweighted, turnout)))
+}
+
+#' @description Does the COVI-turnout relationship survive demographic controls?
+#' Estimates VEP-weighted turnout models with controls added in stages:
+#' baseline (COVI only), then adds mid_vars, then with extra_vars too.
+#' @param turnout_full data frame with voting and census data 
+#' @param mid_vars character vector of controls for the middle model
+#' @param extra_vars character vector of controls added on top of mid_vars in
+#'        the final model 
+#' @return list with models and table
+regression_two <- function(turnout_full, mid_vars, extra_vars) {
+  # checks for valid variable inputs
+  missing_vars <- setdiff(c(mid_vars, extra_vars), names(turnout_full))
+  if (length(missing_vars) > 0){
+    stop("Not in data: ", paste(missing_vars))
+  }
+  # csw0() = cumulative stepwise, including the no-controls baseline
+  stages <- Filter(length, list(mid_vars, extra_vars)) # removes elements of length 0
+  stages <- vapply(stages, paste, character(1), collapse = " + ") # convert to formula string
+  rhs <- paste0("COVI + csw0(", paste(stages, collapse = ", "), ")") # construct rhs
+  
+  # run the regressions with helper function
+  multi <- fit_twfe("Turnout", rhs, turnout_full, weights = ~VEP)
+  
+  labels <- c("Baseline", "Middle", "All Controls")[seq_along(as.list(multi))]
+  models <- setNames(as.list(multi), labels)
+  
+  return(list(models = models,
+       table  = etable(models, headers = names(models))))
+}
+
+# ADD DOCUMENTAITON HERE
+run_scenario <- function(data, modify) {
+  out <- modify(data)
+  out$simulated_turnout <- predict(model2, newdata = out)
+  out$turnout_diff <- out$simulated_turnout - out$baseline_turnout
+  out
+}
+

@@ -5,7 +5,7 @@
 clean_census <- function(data){
   # removes rows that contain census codes for invalid inputs
   data_clean <- data %>%
-    select(-c(GQ, RACED, EMPSTATD, EDUCD)) %>%
+    select(-c(SERIAL, CBSERIAL, HHWT, GQ, RACED, EMPSTATD, EDUCD)) %>%
     filter(!CITIZEN %in% c(0, 9), 
            !EMPSTAT %in% c(0,9),
            !EDUC %in% c(00, 99),
@@ -43,8 +43,10 @@ clean_census <- function(data){
            black = as.numeric(RACE == 2),
            other_race = as.numeric(!RACE %in% c(1, 2)),
            college  = as.numeric(EDUC >= 10),
-           employed = as.numeric(EMPSTAT == 1), 
-           one = 1) # why did i put this in?
+           employed = as.numeric(EMPSTAT == 1)) # why did i put this in?
+  
+  # we use 2019 census data for the 2020 election; switching this to merge dfs properly
+  data_clean$YEAR[data_clean$YEAR == 2019] <- 2020
   
   # graphs for sanity check
   # hist(data_clean$AGE)
@@ -56,25 +58,37 @@ clean_census <- function(data){
 #' @description adjusts the census data for its survey design
 #' 
 estimate_sample <- function(census){
+  options(survey.lonely.psu = "adjust")
   # creates survey and cluster ids
   census <- census %>%
     mutate(strata_id = interaction(SAMPLE, STRATA, drop = TRUE),
            cluster_id = interaction(SAMPLE, CLUSTER, drop = TRUE))
   
-  # what does this do
-  options(survey.lonely.psu = "adjust")
-  
-  # get good description of this
+  # creates the survey design
   census_design <- svydesign(ids = ~cluster_id, strata = ~strata_id,
                              weights = ~PERWT, data = census, nest = TRUE)
   
-  # get good description of this
+  # calculates state-year demographics
   demo_state <- svyby(~white + black + other_race + female + college + employed, ~state + YEAR,
     design = census_design, FUN = svymean, na.rm = TRUE, vartype = NULL)
   
-  # get good description of this
+  # converts results into regular data frame
   demo_state <- as.data.frame(demo_state) %>%
-    mutate(across(c(white, black, other_race, female, college, employed), ~ .x * 100)) %>%
+    mutate(across(c(white, black, other_race, female, college, employed), ~ .x * 100))
+  
+  # calculate weighted median income
+  med_income <- data_clean %>%
+    filter(!is.na(income), income >0, !is.na(PERWT)) %>%
+    group_by(state, YEAR) %>%
+    summarise(med_income = {
+      o <- order(income)
+      x <- income[o]
+      w <- PERWT[o]
+      x[which(cumsum(w) >= sum(w) / 2)[1]] / 1000
+    }, .groups = "drop")
+  
+  demo_state <- demo_state %>%
+    left_join(med_income, by = c("state", "YEAR")) %>%
     rename(State = state, Year = YEAR)
   
   return(demo_state)
@@ -88,13 +102,23 @@ estimate_sample <- function(census){
 #' @param covi data frame with cost of voting score per state per election
 #' @return return clean merged data frame
 clean_df <- function(voters, votes, covi){
+  votes <- votes %>%
+    filter(Year %in% years,  # only keep 5 target years
+           Phase == "General", 
+           Position == "President") %>% 
+    select(-c(Flag, Phase, Position)) 
+  
+  voters <- voters %>%
+    filter(Year %in% years) %>% # only keep our 5 target years
+    select(-c(VAP, CVAP))
+  
   # join voters and votes
   turnout <- inner_join(voters, votes, by = c("State", "Year"))
   # calculate relevant metrics where VEP stands for Voting Eligible Population
   turnout <- turnout %>%
-    mutate(Turnout = Count / VEP, 
-           Registration = Registered/VEP,
-           cond_turnout = Count/Registered)
+    mutate(Turnout = Count / VEP * 100, 
+           Registration = Registered/VEP * 100,
+           cond_turnout = Count/Registered * 100)
   
   # recode states for merging
   turnout <- turnout %>%
@@ -117,86 +141,22 @@ clean_df <- function(voters, votes, covi){
                           "Vermont" = "VT", "Virginia" = "VA", "Washington" = "WA",
                           "West Virginia" = "WV", "Wisconsin" = "WI", "Wyoming" = "WY"))
   
+  covi <- covi %>%
+    filter(year %in% years) %>% # only keep 5 target years
+    mutate(FinalCOVI = coalesce(COVIDCOVI, FinalCOVI)) %>%
+    select(-c( statenu, FinalRank, InitialCOVI, InitialRank, COVIDCOVI, COVIDRank, COVI2022_IRT, 
+               COVI2022_IRTrank)) 
+  colnames(covi) <- c("State", "Year", "COVI")
+  
   # merge turnout data with cost of voting data
   turnout <- left_join(turnout, covi, by = c("State", "Year"))
-  # return final combined data
+  
   return(turnout)
 }
 
-#' @description FILL THIS IN
-#' @param turnout turnout dataframe made in clean_df()
-#' @return UPDATE THIS
-regression_one <- function(turnout){
-  # baseline model of turnout and COVI with state and year fixed effects and state clustered error
-  model <- feols(Turnout ~ COVI | State + Year, 
-                 data = turnout, vcov = ~State)
-  # What is the relationship between voting accessibility and turnout when 
-  # treating every state-year observation equally?
-  
-  # observations are weighted by voting aged population
-  # relationship between voting accessibility and turnout when giving more weight 
-  # to state-year observations with larger eligible voting populations?
-  m1 <- feols(Turnout ~ COVI | State + Year,
-              data = turnout, weights = ~VEP, cluster = ~State)
-
-  # effect of COVI on the registration rate
-  # is voting accessibility associated with the percentage of eligible voters 
-  # who register to vote?
-  m_reg  <- feols(Registration ~ COVI | State + Year, 
-                  data = turnout, weights = ~VEP, cluster = ~State)
-  
-  # effect of COVI on conditional turnout (votes / registered)
-  # is voting accessibility associated with the percentage of registered voters who actually vote?
-  m_cond <- feols(cond_turnout ~ COVI | State + Year, 
-                  data = turnout, weights = ~VEP, cluster = ~State)
-  
-  # effect of COVI and registration rate combined on turnout
-  # is voting accessibility associated with overall turnout, even after accounting 
-  # for differences in registration rates?
-  # m_full <- feols(Turnout ~ COVI + reg_rate | State + Year, 
-  #                 data = turnout, weights = ~VEP, cluster = ~State)
-  
-  # minimum detectable effect - how large an effect would need to be for your regression to detect it 
-  mde <- 2.8 * se(model)["COVI"]
-  mde * sd(turnout$COVI)
-  # an approximate minimum detectable effect of 0.58% in voter turnout for 
-  # a one-standard-deviation change in voting accessibility (COVI).
-  models <- etable(model, m1, m_reg,m_cond,
-    headers = c("Unweighted", "Weighted","Registration","Conditional Turnout"),
-    fitstat = ~ n + r2 + wr2)
-  return(models)
-}
 
 # MAKE THIS MORE DRAFT
 
-#' @description
-#' FILL THIS IN LATER
-#' @param turnout_full data frame with voting and census data
-#' @return UPDATE THIS
-regression_two <- function(turnout_full){
-  # Baseline
-  m_base <- feols(Turnout ~ COVI | State + Year, 
-                  data = turnout_full, weights = ~VEP,cluster = ~State)
-  
-  # Add race and sex
-  m_demo1 <- feols(Turnout ~ COVI + black + female | State + Year,
-                   data = turnout_full, weights = ~VEP, cluster = ~State)
-  
-  # Add all demographic controls
-  m_demo2 <- feols(Turnout ~ COVI + black + female + college + employed | State + Year,
-      data = turnout_full, weights = ~VEP, cluster = ~State)
-  
-  etable(m_base, m_demo1, m_demo2,
-    headers = c("Baseline", "Race & Sex", "All Demographics"))
-  
-  # - Black population share: Negative and statistically significant at the 5% level.
-  # - Other-race population share: Negative and marginally significant in both models.
-  # - Female population share: Essentially zero and not statistically significant.
-  # - College attainment: Essentially zero and not statistically significant.
-  # - Employment: Small positive coefficient and not statistically significant.
-  
-  # within R-square increases mostly in m_demo1; colelge attainment has minimal impact
-}
 
 #' @description
 #' FILL THIS IN
@@ -212,15 +172,15 @@ robustness_check <- function(turnout){
     ungroup()
   
   m_base <- feols(Turnout ~ COVI | State + Year, 
-                    data = turnout, weights = ~VEP, cluster = ~State)
+                  data = turnout, weights = ~VEP, cluster = ~State)
   
   m_no2020 <- feols(Turnout ~ COVI | State + Year, 
                     data = turnout, subset = ~Year != 2020, weights = ~VEP, cluster = ~State)
-
-  table <- etable(m_base, m_no2020,
-         headers = c("Weighted", "Weighted, no 2020"))
   
-
+  table <- etable(m_base, m_no2020,
+                  headers = c("Weighted", "Weighted, no 2020"))
+  
+  
   ## Future laws should not change *current* turnout. We include next election's COVI
   ## alongside current COVI. The lead coefficient should be near zero.
   m_lead <- feols(Turnout ~ COVI + covi_lead | State + Year,
