@@ -51,9 +51,15 @@ ggplot(turnout, aes(x = Year, y = State, fill = Turnout)) +
 
 # REGRESSION ANALYSIS
 
-# run a robustness check EXPLAIN WHY
+# run a robustness check: whether the main estimate holds up when we change the sample/specification
 rc <- robustness_check(turnout)
 coefplot(rc$models, keep = "COVI") # what is this and shoul di use this for other functions?
+
+# COVID event study - may remove
+es <- covid_event_study(panel)
+iplot(es$models)
+iplot(es$models[[3]])
+etable(es$models)
 
 # run the first panel regression on turnout data; outputs a table comparing models
 r1 <- regression_one(turnout)
@@ -91,15 +97,3 @@ income_level_rises <- run_scenario(m2, panel, function(d) mutate(d, MED_INCOME =
 employment_up_3pts <- run_scenario(m2, panel, function(d) mutate(d, employed = employed + 3))
 
 
-## 2020 stuff - add to robustness check? should i do all three dep vars?
-chg <- panel %>%
-  filter(Year %in% c(2016, 2020)) %>%
-  select(State, Year, COVI) %>%
-  pivot_wider(names_from = Year, values_from = COVI, names_prefix = "y") %>%
-  transmute(State, dCOVI = y2020 - y2016)
-
-panel2 <- left_join(panel, chg, by = "State")
-
-es <- feols(Turnout ~ i(Year, dCOVI, ref = 2016) | State + Year,
-            data = panel2, weights = ~VEP, vcov = ~State)
-iplot(es) # try the three other combos

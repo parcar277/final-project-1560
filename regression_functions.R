@@ -100,3 +100,56 @@ run_scenario <- function(model, data, modify) {
   out
 }
 
+#' @description Robustness checks for the COVI-turnout relationship (all models
+#' VEP-weighted, with state and year fixed effects and state-clustered errors):
+#'  1. baseline
+#'  2. No COVID election year
+#'  3. baseline on the lead-COVI sample 
+#'  4. placebo: adds next election's COVI. Future rules shouldn't change current
+#'     turnout, so its coefficient should be near zero
+#' @param turnout data frame with State, Year, Turnout, COVI, VEP
+#' @return list with models and table
+robustness_check <- function(turnout) {
+  turnout <- turnout %>%
+    arrange(State, Year) %>%
+    group_by(State) %>%
+    mutate(covi_lead = if_else(lead(Year) == Year + 4), lead(COVI), NA_real_) %>%
+    ungroup()
+  lead_sample <- filter(turnout, !is.na(covi_lead))
+  
+  models <- list(
+    "Base" = fit_twfe("Turnout", "COVI", turnout, weights = ~VEP),
+    "No 2020" = fit_twfe("Turnout", "COVI", filter(turnout, Year != 2020),
+                         weights = ~VEP),
+    "Base (lead sample)" = fit_twfe("Turnout", "COVI", lead_sample, weights = ~VEP),
+    "Leading COVI" = fit_twfe("Turnout", "COVI + covi_lead", lead_sample, weights = ~VEP))
+  
+  list(models = models,
+       table  = etable(models, headers = names(models), fitstat = ~ n + r2 + wr2))
+}
+
+#' @description 2020 dose-response event study. Each state's change in COVI
+#' between a base year and the COVID shock year is interacted with year dummies. 
+#' Pre-period coefficients are a pre-trend check; shock-year
+#' and later coefficients show whether larger COVI changes were followed by
+#' larger or smaller changes in the outcome.
+#' @param panel data frame with State, Year, COVI, VEP and the outcomes
+#' @param outcomes dependent variables; several are estimated in one call
+#' @return list with `models` (fixest_multi; plot with iplot()) and `data`
+covid_event_study <- function(panel, outcomes = c("Turnout", "Registration", "cond_turnout")) {
+  # state-level change in COVI between the two years
+  chg <- panel %>%
+    filter(Year %in% c(2016, 2020)) %>%
+    select(State, Year, COVI) %>%
+    pivot_wider(names_from = Year, values_from = COVI, names_prefix = "y") %>%
+    transmute(State, dCOVI = y2020 - y2016)
+  
+  panel2 <- left_join(panel, chg, by = "State")
+  
+  rhs <- sprintf("i(Year, dCOVI, ref = %d)", 2016)
+  models <- fit_twfe(outcomes, rhs, panel2, weights = ~VEP)
+  
+  list(models = models, data = panel2) # i don't think i need to return the data
+}
+
+
