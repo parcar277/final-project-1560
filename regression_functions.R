@@ -52,6 +52,9 @@ regression_one <- function(turnout) {
   
   tab <- etable(models, headers = names(models), fitstat = ~ n + r2 + wr2)
   
+  # ADD THIS
+  # m_full <- feols(Turnout ~ COVI + reg_rate | State + Year, 
+                  #                                 data = turnout, weights = ~VEP, cluster = ~State)
   return(list(models = models, table = tab, mde = mde_for(unweighted, turnout)))
 }
 
@@ -63,19 +66,27 @@ regression_one <- function(turnout) {
 #' @param extra_vars character vector of controls added on top of mid_vars in
 #'        the final model 
 #' @return list with models and table
-regression_two <- function(turnout_full, mid_vars, extra_vars) {
+regression_two <- function(turnout_full, dep_var = "Turnout", mid_vars = NULL, extra_vars) {
   # checks for valid variable inputs
   missing_vars <- setdiff(c(mid_vars, extra_vars), names(turnout_full))
   if (length(missing_vars) > 0){
     stop("Not in data: ", paste(missing_vars))
   }
-  # csw0() = cumulative stepwise, including the no-controls baseline
+  # ADD CHECK FOR DEP VAR
+  
+  # csw0() = cumulative stepwise, including the no-controls baseline 
+  # CHECK THIS
+  if (length(mid_vars) == 0 && length(extra_vars) == 0) {
+    stop("Provide at least one of mid_vars or extra_vars.")
+  }
+  
+  # csw0() adds each non-empty group cumulatively
   stages <- Filter(length, list(mid_vars, extra_vars)) # removes elements of length 0
   stages <- vapply(stages, paste, character(1), collapse = " + ") # convert to formula string
   rhs <- paste0("COVI + csw0(", paste(stages, collapse = ", "), ")") # construct rhs
   
-  # run the regressions with helper function
-  multi <- fit_twfe("Turnout", rhs, turnout_full, weights = ~VEP)
+  # run the regressions with helper function - MAKE THIS WORK WITH MULTIPLE DEP VARS
+  multi <- fit_twfe(dep_var, rhs, turnout_full, weights = ~VEP)
   
   labels <- c("Baseline", "Middle", "All Controls")[seq_along(as.list(multi))]
   models <- setNames(as.list(multi), labels)

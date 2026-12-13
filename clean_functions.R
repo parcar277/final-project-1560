@@ -48,10 +48,6 @@ clean_census <- function(data){
   # we use 2019 census data for the 2020 election; switching this to merge dfs properly
   data_clean$YEAR[data_clean$YEAR == 2019] <- 2020
   
-  # graphs for sanity check
-  # hist(data_clean$AGE)
-  # hist(log(data_clean$INCWAGE))
-  
   return(data_clean)
 }
 

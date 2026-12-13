@@ -59,24 +59,47 @@ r1 <- regression_one(turnout)
 r1$table
 r1$mde$mde_per_sd # minimum detectable effect
 
+# do i have to keep the se??
 panel <- turnout %>%
   left_join(demo_state, by = c("State", "Year")) %>%
-  left_join(med_income, by = c("State", "Year")) %>%
-  # fixest::predict drops NA rows, which would misalign the simulation, so drop them up front
+  # predict drops NA rows, which would misalign the simulation, so drop them up front
   filter(if_all(c(Turnout, COVI, med_income, employed, college), ~ !is.na(.x)))
 
 
-# check merge worked properly --> TURN THIS INTO STOP IF NOT
-colSums(is.na(turnout_full[, c("white", "black", "other_race", "female", "college", "employed")]))
+# check merge worked properly
+stopifnot(all(colSums(is.na(panel[, c("white", "black", "female", "college", 
+                                      "employed", "med_income")])) == 0))
 
 # run the second panel regression on the turnout data with the census data
-r2 <- regression_two(panel)
+r2 <- regression_two(panel, mid_vars = c("white", "female"), extra_vars = c("college", "employed"))
 r2$table
+regression_two(panel, mid_vars = "college", extra_vars = c("employed", "med_income"))
+model2 <- regression_two(panel, extra_vars = c("med_income", "college", "employed"))
 
-# MAKE SURE ALL THIS WORKS AND ADD BASELINE AND CHANGE TO REGRESSION
-# model2 <- feols(Turnout ~ COVI + MED_INCOME + UNEMPLOYED + HS_OR_LESS | State + Year, data = summary, vcov = ~State)
-# ## predict function predicts turnout based on coefficients of above model
-# summary$baseline_turnout <- predict(model2, newdata = summary) 
-# summary$change <- summary$Turnout - summary$baseline_turnout  # NOTE: baseline not that similar to observed?
+names(model2$models) # fix this
+m_full <- r2$models[["Middle"]] 
 
+# COUNTERFACTUAL SCENARIOS
+panel$baseline_turnout <- predict(m_full, newdata = panel)
+panel$change <- panel$Turnout - panel$baseline_turnout   # observed vs. fitted
+plot(panel$change)
 
+# what are we actually doing with these? can i use map instead of run_scenario? depends on desired output
+covi_plus_one <- run_scenario(panel, function(d) mutate(d, COVI = COVI + 1))
+covi_all_equal <- run_scenario(panel, function(d) mutate(d, COVI = 2.2))
+income_level_rises <- run_scenario(panel, function(d) mutate(d, MED_INCOME = MED_INCOME * 1.6))
+employment_up_3pts <- run_scenario(panel, function(d) mutate(d, employed = employed + 3))
+# purrr::map(r2$models, predict, newdata = panel)
+
+## 2020 stuff - add to robustness check? 
+chg <- panel %>%
+  filter(Year %in% c(2016, 2020)) %>%
+  select(State, Year, COVI) %>%
+  pivot_wider(names_from = Year, values_from = COVI, names_prefix = "y") %>%
+  transmute(State, dCOVI = y2020 - y2016)
+
+panel2 <- left_join(panel, chg, by = "State")
+
+es <- feols(Turnout ~ i(Year, dCOVI, ref = 2016) | State + Year,
+            data = panel2, weights = ~VEP, vcov = ~State)
+iplot(es) # try the three other combos
