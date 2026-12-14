@@ -30,8 +30,6 @@ fit_twfe <- function(outcomes, rhs, data, weights = NULL) {
   feols(fml, data = data, weights = weights, vcov = ~State)
 }
 
-# TODO: IMPROVE MODULARITY HERE
-
 #' @description How is COVI related to turnout?
 #' Compares (1) an unweighted baseline, where every state-year counts equally,
 #' with (2) VEP-weighted models, where larger eligible populations count more,

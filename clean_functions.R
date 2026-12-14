@@ -5,7 +5,7 @@
 clean_census <- function(data){
   # removes rows that contain census codes for invalid inputs
   data_clean <- data %>%
-    select(-c(SERIAL, CBSERIAL, HHWT, GQ, RACED, EMPSTATD, EDUCD)) %>%
+    dplyr::select(-c(SERIAL, CBSERIAL, HHWT, GQ, RACED, EMPSTATD, EDUCD)) %>%
     filter(!CITIZEN %in% c(0, 9), 
            !EMPSTAT %in% c(0,9),
            !EDUC %in% c(00, 99),
@@ -107,11 +107,11 @@ clean_df <- function(voters, votes, covi){
     filter(Year %in% years,  # only keep 5 target years
            Phase == "General", 
            Position == "President") %>% 
-    select(-c(Flag, Phase, Position)) 
+    dplyr::select(-c(Flag, Phase, Position)) 
   
   voters <- voters %>%
     filter(Year %in% years) %>% # only keep our 5 target years
-    select(-c(VAP, CVAP))
+    dplyr::select(-c(VAP, CVAP))
   
   # join voters and votes
   turnout <- inner_join(voters, votes, by = c("State", "Year"))
@@ -145,7 +145,7 @@ clean_df <- function(voters, votes, covi){
   covi <- covi %>%
     filter(year %in% years) %>% # only keep 5 target years
     mutate(FinalCOVI = coalesce(COVIDCOVI, FinalCOVI)) %>%
-    select(-c( statenu, FinalRank, InitialCOVI, InitialRank, COVIDCOVI, COVIDRank, COVI2022_IRT, 
+    dplyr::select(-c( statenu, FinalRank, InitialCOVI, InitialRank, COVIDCOVI, COVIDRank, COVI2022_IRT, 
                COVI2022_IRTrank)) 
   colnames(covi) <- c("State", "Year", "COVI")
   
