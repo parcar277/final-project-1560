@@ -93,19 +93,17 @@ plot(panel$change)
 # what are we actually doing with these?
 covi_plus_one <- run_scenario(m2, panel, function(d) mutate(d, COVI = COVI + 1))
 covi_all_equal <- run_scenario(m2, panel, function(d) mutate(d, COVI = 2.2))
-income_level_rises <- run_scenario(m2, panel, function(d) mutate(d, MED_INCOME = MED_INCOME * 1.6))
+income_level_rises <- run_scenario(m2, panel, function(d) mutate(d, med_income = med_income * 1.6))
 employment_up_3pts <- run_scenario(m2, panel, function(d) mutate(d, employed = employed + 3))
 
-summarise_gaps(covi_plus_one, "turnout_diff", by = "Year")
+# determine what to do with this
+summarise_gaps(income_level_rises, "turnout_diff", by = "Year")
 
 
 # SIMULATION CODE
-results <- simulate_to(reg_model = m2,
-                       past_data = panel,
-                       n_sim  = 1000,
-                       treatment_var = "employed",
-                       treatment = 3) # +3 percentage points employed
-# not the best format for output; maybe a graph?
+results <- simulate_to(reg_model = m2, past_data = panel, n_sim  = 1000,
+                       treatment_var = "employed", treatment = 3) # +3 percentage points employed
 results$turnout_summary
+# not the best format for output; maybe a graph?
 
 
