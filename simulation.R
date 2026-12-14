@@ -114,65 +114,86 @@ simulate_to <- function(reg_model, past_data, n_sim, treatment_var, treatment,
 }
 
 # multivariate version
-simulate_scenario <- function(reg_model, past_data, n_sim = 1000, modify) {
-  # extract dependent variable from model
+
+simulate_scenario <- function(reg_model, past_data, n_sim = 1000, modify, bound = FALSE) {
+  if (length(n_sim) != 1 || is.na(n_sim) ||
+      n_sim < 2 || n_sim != as.integer(n_sim)) {
+    stop("n_sim must be an integer greater than or equal to 2.")
+  }
+  
+  if (!is.function(modify)) {
+    stop("modify must be a function.")
+  }
   outcome <- all.vars(formula(reg_model))[1]
+  
+  # extract dependent variable from model
   outcome <- as.character(outcome)
+  if (!outcome %in% names(past_data)) {
+    stop("The model outcome is not present in past_data.")
+  }
   
   # extract regression coefficients and variance-covariance matrix
   coefs <- coef(reg_model)
   vcov_matrix <- vcov(reg_model)
   
+  if (any(!is.finite(coefs)) || any(!is.finite(vcov_matrix))) {
+    stop("coefficients or variance-covariance matrix contain non-finite values.")
+  }
+  
+  if (!setequal(names(coefs), colnames(vcov_matrix)) ||
+      !setequal(names(coefs), rownames(vcov_matrix))) {
+    stop("Coefficient names do not match the covariance matrix.")
+  }
+  
+  # Reorder covariance matrix to match coefficients
+  vcov_matrix <- vcov_matrix[names(coefs), names(coefs), drop = FALSE]
+  
   # modify the data
   new_data <- modify(past_data)
+  
+  if (nrow(new_data) != nrow(past_data)) {
+    stop("modify must preserve the number of observations.")
+  }
   
   # predicts impact on outcome variable
   prediction <- predict(reg_model, newdata = new_data)
   
+  if (length(prediction) != nrow(new_data) ||
+      any(!is.finite(prediction))) {
+    stop("Predictions contain missing or non-finite values.")
+  }
+  
+  X <- model.matrix(reg_model, data = new_data, type = "rhs")
+  X <- X[, names(coefs), drop = FALSE]
+  
   # simulate coefficient draws from a multivariate normal distribution
-  simulations <- mvrnorm(n = n_sim, mu = coefs, Sigma = vcov_matrix)
+  coef_draws <- mvrnorm(n = n_sim, mu = coefs, Sigma = vcov_matrix)
   
   sim_outcomes <- sapply(1:n_sim, function(i){
     sim_prediction <- prediction + 
-      (simulations[i, ]- coefs) %*% t(model.matrix(reg_model, new_data))
-    # bound simulations between 0 and 100
-    pmin(100, pmax(0, simulated_prediction))
+      (coef_draws[i, ]- coefs) %*% t(model.matrix(reg_model, new_data))
+    # Optional bounds
+    if (bound) {
+      sim_prediction <- pmin(100, pmax(0, sim_prediction))}
+    sim_prediction
   })
   
   # label results
-  rownames(simulations) <- paste(past_data$State, past_data$Year, sep = "_")
-  colnames(simulations) <- paste0("Simulation_", 1:n_sim)
+  rownames(sim_outcomes) <- paste(past_data$State, past_data$Year, sep = "_")
+  colnames(sim_outcomes) <- paste0("Simulation_", 1:n_sim)
   
   # summarize results using observed outcomes as the baseline
   outcome_summary <- data.frame(
     state = past_data$State,
     year = past_data$Year,
     baseline = past_data[[outcome]],
-    mean_outcome = rowMeans(simulations),
-    sd_outcome = apply(simulations, 1, sd),
-    lower_CI = apply(simulations, 1, quantile, 0.025, na.rm = TRUE),
-    upper_CI = apply(simulations, 1, quantile, 0.975, na.rm = TRUE))
+    mean_outcome = rowMeans(sim_outcomes),
+    sd_outcome = apply(sim_outcomes, 1, sd),
+    lower_CI = apply(sim_outcomes, 1, quantile, 0.025, na.rm = TRUE),
+    upper_CI = apply(sim_outcomes, 1, quantile, 0.975, na.rm = TRUE))
   
-  list(simulations = simulations, outcome_summary = outcome_summary)
+  outcome_summary$mean_change <-outcome_summary$mean_outcome - outcome_summary$baseline
+  
+  list(simulations = sim_outcomes, coefficients = coef_draws,
+       outcome_summary = outcome_summary)
 }
-
-# model <- feols(Turnout ~ COVI | State + Year, 
-#                data = turnout, vcov = ~State)
-# m1 <- feols(Turnout ~ COVI | State + Year,
-#             data = turnout, weights = ~VEP, cluster = ~State)
-# m_reg  <- feols(Registration ~ COVI | State + Year, 
-#                 data = turnout, weights = ~VEP, cluster = ~State)
-# m_cond <- feols(cond_turnout ~ COVI | State + Year, 
-#                 data = turnout, weights = ~VEP, cluster = ~State)
-# m_full <- feols(Turnout ~ COVI + reg_rate | State + Year, 
-#                                 data = turnout, weights = ~VEP, cluster = ~State)
-# 
-# m_base <- feols(Turnout ~ COVI | State + Year, 
-#                 data = turnout_full, weights = ~VEP,cluster = ~State)
-# m_demo1 <- feols(Turnout ~ COVI + black + female | State + Year,
-#                  data = turnout_full, weights = ~VEP, cluster = ~State)
-# m_demo2 <- feols(Turnout ~ COVI + black + female + college + employed | State + Year,
-#                  data = turnout_full, weights = ~VEP, cluster = ~State)
-
-
-
