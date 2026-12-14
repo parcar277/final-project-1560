@@ -41,6 +41,7 @@ simulate_to <- function(reg_model, past_data, n_sim, treatment_var, treatment,
   
   ## WRITE EXPECT EQUAL TEST TO CHECK IF # OF YEARS FOR EACH STATE MATCH ##
   
+  
   # extract treatment coefficient and its standard error
   var_coef <- coef(reg_model)[treatment_var]
   sd_coef  <- sqrt(vcov(reg_model)[treatment_var, treatment_var])
