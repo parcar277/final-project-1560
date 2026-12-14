@@ -1,5 +1,6 @@
 install.packages("ipumsr")
 install.packages("readxl")
+library(ggfixest)
 library(dplyr)
 library(tidyverse)
 library(ipumsr)
@@ -45,9 +46,8 @@ covi <- read_excel("data/COVI Values 1996-2024 website.xlsx") # cost of voting d
 # combine the two voting data sets in a function in functions.R
 turnout <- clean_df(voters, votes, covi) 
 
-
 # ------------------------------------------------------------------------------
-# 2. EXPLORATORY DATA ANALYSIS
+# 2. EXPLORATORY DATA ANALYSIS - should i save these outputs??
 # ------------------------------------------------------------------------------
 # plot turnout relative to national average per state-year
 turnout %>%
@@ -80,16 +80,17 @@ turnout %>%
        x = "Change in COVI", y = "% Change in Turnout") +
   theme_minimal()
 
-
-# run a robustness check: whether the main estimate holds up when we change the sample/specification
+# run a robustness check: whether the main estimate holds up when we change the specification
 rc <- robustness_check(turnout)
-coefplot(rc$models, keep = "COVI") # is this preferred display method
+ggcoefplot(rc$models, keep = "COVI") + theme(legend.position = "bottom")
+rc$table
+saveRDS(rc, file = file.path("results", "robustness_check"))
 
-# COVID event study - may remove
+# COVID event study
 es <- covid_event_study(panel)
-iplot(es$models)
-iplot(es$models[[1]])
+ggiplot(es$models) + theme(legend.position = "bottom")
 etable(es$models)
+saveRDS(es, file = file.path("results", "COVID_event_study"))
 
 # ------------------------------------------------------------------------------
 # 3. SIMPLE REGRESSION

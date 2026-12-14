@@ -194,28 +194,26 @@ robustness_check <- function(turnout) {
        table  = etable(models, headers = names(models), fitstat = ~ n + r2 + wr2))
 }
 
-#' @description 2020 event study. Each state's change in COVI
-#' between a base year and the COVID shock year is interacted with year dummies. 
-#' Pre-period coefficients are a pre-trend check; shock-year
-#' and later coefficients show whether larger COVI changes were followed by
-#' larger or smaller changes in the outcome.
-#' @param panel data frame with State, Year, COVI, VEP and the outcomes
-#' @param outcomes dependent variables; several are estimated in one call
-#' @return list with `models` (fixest_multi; plot with iplot()) and `data`
+#' @description 2020 event study with 2016 as the reference year.
+#' Did states whose cost of voting changed more between 2016 and 2020 see a 
+#' different change in turnout than states whose cost changed less?
+#' @param panel data frame 
+#' @param outcomes dependent variables
+#' @return models
 covid_event_study <- function(panel, outcomes = c("Turnout", "Registration", "cond_turnout")) {
-  # state-level change in COVI between the two years
   chg <- panel %>%
     filter(Year %in% c(2016, 2020)) %>%
-    select(State, Year, COVI) %>%
+    dplyr::select(State, Year, COVI) %>%
     pivot_wider(names_from = Year, values_from = COVI, names_prefix = "y") %>%
-    transmute(State, dCOVI = y2020 - y2016)
+    transmute(State, dCOVI = y2020 - y2016) # difference in COVI from 2020 to 2016
   
   panel2 <- left_join(panel, chg, by = "State")
   
   rhs <- sprintf("i(Year, dCOVI, ref = %d)", 2016)
   models <- fit_twfe(outcomes, rhs, panel2, weights = ~VEP)
+  # outcome ~ dCOVI + Year
   
-  list(models = models, data = panel2) # i don't think i need to return the data
+  list(models = models)
 }
 
 

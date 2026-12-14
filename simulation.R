@@ -75,10 +75,10 @@ simulate_to <- function(reg_model, past_data, n_sim, treatment_var, treatment,
   
   ## merge simplified original and simulated turnout data
   turnout_simple <- turnout_summary %>%
-    select(c(state, year, mean_turnout))
+    dplyr::select(c(state, year, mean_turnout))
   
   past_data_simple <- past_data %>%
-    select(c(State, Year, Turnout)) %>%
+    dplyr::select(c(State, Year, Turnout)) %>%
     rename(state = State,
            year = Year)
   
