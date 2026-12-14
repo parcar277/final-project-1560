@@ -78,13 +78,13 @@ stopifnot(all(colSums(is.na(panel[, c("white", "black", "female", "college",
                                       "employed", "med_income")])) == 0))
 
 # run the second panel regression on full data set
-# UPDATE THESE TO LOOK AT REGISTRATION AND COND-REG TOO
+# UPDATE THESE TO LOOK AT REGISTRATION AND COND-REG TOO - SELECT FULL SET
 r2 <- regression_two(panel, mid_vars = c("white", "female"), extra_vars = c("college", "employed"))
 r2$table
 regression_two(panel, mid_vars = "college", extra_vars = c("employed", "med_income"))
 model2 <- regression_two(panel, extra_vars = c("med_income", "college", "employed"))
 
-# COUNTERFACTUAL SCENARIOS
+# COUNTERFACTUAL SCENARIOS - are these for testing the simulation?
 m2 <- model2$models[["Controls"]] 
 panel$baseline_turnout <- predict(m2, newdata = panel)
 panel$change <- panel$Turnout - panel$baseline_turnout   # observed vs. fitted
@@ -96,6 +96,8 @@ covi_all_equal <- run_scenario(m2, panel, function(d) mutate(d, COVI = 2.2))
 income_level_rises <- run_scenario(m2, panel, function(d) mutate(d, MED_INCOME = MED_INCOME * 1.6))
 employment_up_3pts <- run_scenario(m2, panel, function(d) mutate(d, employed = employed + 3))
 
+summarise_gaps(covi_plus_one, "turnout_diff", by = "Year")
+
 
 # SIMULATION CODE
 results <- simulate_to(reg_model = m2,
@@ -103,20 +105,7 @@ results <- simulate_to(reg_model = m2,
                        n_sim  = 1000,
                        treatment_var = "employed",
                        treatment = 3) # +3 percentage points employed
-
+# not the best format for output; maybe a graph?
 results$turnout_summary
 
 
-
-# ## 2020 stuff - should I do this with Registration rate and conditional turnout too?
-# chg <- panel %>%
-#   filter(Year %in% c(2016, 2020)) %>%
-#   select(State, Year, COVI) %>%
-#   pivot_wider(names_from = Year, values_from = COVI, names_prefix = "y") %>%
-#   transmute(State, dCOVI = y2020 - y2016)
-# 
-# panel2 <- left_join(panel, chg, by = "State")
-# 
-# es <- feols(Turnout ~ i(Year, dCOVI, ref = 2016) | State + Year,
-#             data = panel2, weights = ~VEP, vcov = ~State)
-# iplot(es) 

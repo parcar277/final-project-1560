@@ -30,6 +30,8 @@ fit_twfe <- function(outcomes, rhs, data, weights = NULL) {
   feols(fml, data = data, weights = weights, vcov = ~State)
 }
 
+# TODO: IMPROVE MODULARITY HERE
+
 #' @description How is COVI related to turnout?
 #' Compares (1) an unweighted baseline, where every state-year counts equally,
 #' with (2) VEP-weighted models, where larger eligible populations count more,
@@ -92,12 +94,25 @@ regression_two <- function(turnout_full, dep_var = "Turnout", mid_vars = NULL, e
        table = etable(models, headers = names(models))))
 }
 
-# ADD DOCUMENTAITON HERE
+#' @description runs scenarios of adjusted datasets
+#' @param model model used for prediction
+#' @param data dataset used
+#' @param modify modification made for counterfactual scenario
+#' @return dataframe with simulated turnout and turnout_difference
 run_scenario <- function(model, data, modify) {
   out <- modify(data)
   out$simulated_turnout <- predict(model, newdata = out)
   out$turnout_diff <- out$simulated_turnout - out$baseline_turnout
   out
+}
+
+# KEEPING OR NO? IS THIS EVEN WHAT I WANTED ORIGINALLY? add documentation
+summarise_gaps <- function(data, gap, by = "Year", weight = "VEP") {
+  data %>%
+    group_by(across(all_of(by))) %>%
+    summarise(mean_gap = weighted.mean(.data[[gap]], .data[[weight]], na.rm = TRUE),
+              share_positive = mean(.data[[gap]] > 0, na.rm = TRUE),
+              .groups = "drop")
 }
 
 #' @description Robustness checks for the COVI-turnout relationship (all models
@@ -151,5 +166,20 @@ covid_event_study <- function(panel, outcomes = c("Turnout", "Registration", "co
   
   list(models = models, data = panel2) # i don't think i need to return the data
 }
+
+
+
+# ## 2020 stuff - should I do this with Registration rate and conditional turnout too?
+# chg <- panel %>%
+#   filter(Year %in% c(2016, 2020)) %>%
+#   select(State, Year, COVI) %>%
+#   pivot_wider(names_from = Year, values_from = COVI, names_prefix = "y") %>%
+#   transmute(State, dCOVI = y2020 - y2016)
+# 
+# panel2 <- left_join(panel, chg, by = "State")
+# 
+# es <- feols(Turnout ~ i(Year, dCOVI, ref = 2016) | State + Year,
+#             data = panel2, weights = ~VEP, vcov = ~State)
+# iplot(es)
 
 
