@@ -251,3 +251,16 @@ simulate_scenario <- function(reg_model, past_data, n_sim = 1000, modify, bound 
   list(simulations = sim_outcomes, outcome_summary = outcome_summary, 
        comparative_plot = comparative_plot)
 }
+
+# usage
+model2 <- r2$models[[length(r2$models)]]
+sim <- simulate_scenario(model2, panel, modify = function(d) mutate(d, employed = employed + 3),
+                         state1 = "TX")
+mean(sim$simulations < 0 | sim$simulations > 100)
+range(sim$simulations)
+sum(sim$simulations == 100)
+
+sim$comparative_plot
+
+outcome_summary <- sim$outcome_summary
+mean(outcome_summary$mean_change)

@@ -34,11 +34,9 @@ fit_twfe <- function(outcomes, rhs, data, weights = NULL) {
   if (missing(outcomes) || length(outcomes) == 0 || anyNA(outcomes) || any(outcomes == "")) {
     stop("Provide at least one valid outcome variable.")
   }
-  
   if (missing(rhs) || length(rhs) != 1 || is.na(rhs) || rhs == "") {
     stop("rhs must be a nonempty formula expression.")
   }
-  
   if (!all(c("State", "Year") %in% names(data))) {
     stop("data must contain State and Year.")
   }
@@ -75,10 +73,14 @@ fit_twfe <- function(outcomes, rhs, data, weights = NULL) {
 #'         output), and mde (minimum detectable effect of the baseline model)
 regression_one <- function(turnout) {
   # checks
+  required_vars <- c("State", "Year", "Turnout", "COVI", "Registration", "cond_turnout", "VEP")
+  missing_vars <- setdiff(required_vars, names(turnout))
+  if (length(missing_vars) > 0) {
+    stop("Missing required variables: ", paste(missing_vars))
+  }
   if (nrow(turnout) == 0) {
     stop("turnout contains no observations.")
   }
-  
   # check missing values
   na_counts <- colSums(is.na(turnout[required_vars]))
   if (any(na_counts > 0)) {
@@ -115,20 +117,15 @@ regression_two <- function(turnout_full, dep_var = "Turnout", mid_vars = NULL, e
   if (length(dep_var) != 1 || is.na(dep_var) || dep_var == "") {
     stop("Provide exactly one valid dependent variable.")
   }
-  if (is.null(mid_vars)) mid_vars <- character(0)
-  if (is.null(extra_vars)) extra_vars <- character(0)
   if (length(mid_vars) == 0 && length(extra_vars) == 0) {
     stop("Provide at least one of mid_vars or extra_vars.")
   }
-  if (anyNA(c(mid_vars, extra_vars)) ||
-      any(c(mid_vars, extra_vars) == "")) {
+  if (anyNA(c(mid_vars, extra_vars)) || any(c(mid_vars, extra_vars) == "")) {
     stop("Control variable names cannot be missing or empty.")
   }
-  
   if (anyDuplicated(c(mid_vars, extra_vars))) {
     stop("Duplicate control variables detected.")
   }
-  
   if ("COVI" %in% c(mid_vars, extra_vars)) {
     stop("COVI should not be included in mid_vars or extra_vars.")
   }
