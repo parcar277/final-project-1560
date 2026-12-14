@@ -8,6 +8,7 @@ library(ggplot2)
 library(fixest)
 library(ipumsr)
 library(survey)
+library(MASS)
 
 source("clean_functions.R")
 source("regression_functions.R")
@@ -25,13 +26,13 @@ if (!require("ipumsr")) stop("Reading IPUMS data into R requires the ipumsr pack
                              It can be installed using the following command: install.packages('ipumsr')")
 ddi <- read_ipums_ddi("/Users/juliakostin/Desktop/Fall 2026/Stat 1560/usa_00003.xml")
 data <- read_ipums_micro(ddi)
-# subset_df <- data[sample(nrow(data), size = 10000), ]
-
+subset_df <- data[sample(nrow(data), size = 10000), ]
+write.csv(subset_df, file = "data/census.csv", row.names = FALSE)
 # PUBLIC CENSUS DATA LOADING: USE THIS IF YOU ARE NOT PARIS OR JULIA
 # data <- read.csv('data/census.csv')
 
 # handle census data
-data_clean <- clean_census(data)
+data_clean <- clean_census(subset_df)
 demo_state <- estimate_sample(data_clean) # adjusts for survey design
 
 votes <- read.csv('data/voter-turnout-count.csv') # voting data
