@@ -11,6 +11,7 @@ library(survey)
 
 source("clean_functions.R")
 source("regression_functions.R")
+source("simulation.R")
 
 set.seed(123)
 years_census <- c(2008, 2012, 2016, 2019, 2024)
@@ -48,6 +49,7 @@ ggplot(turnout, aes(x = Year, y = State, fill = Turnout)) +
     x = "Election Year",
     fill = "Turnout") + theme_minimal()
 
+# can i make a heatmap look like the actual map? and maybe do that for change over time?
 
 # REGRESSION ANALYSIS
 
@@ -65,6 +67,7 @@ etable(es$models)
 r1 <- regression_one(turnout)
 r1$table
 r1$mde$mde_per_sd # minimum detectable effect
+saveRDS(r1, file = file.path("results", "regression_one.rds"))
 
 # combine census and turnout data
 panel <- turnout %>%
@@ -79,6 +82,8 @@ stopifnot(all(colSums(is.na(panel[, c("white", "black", "female", "college",
 
 # run the second panel regression on full data set
 # UPDATE THESE TO LOOK AT REGISTRATION AND COND-REG TOO - SELECT FULL SET
+# should probably add age too - figure out final combination
+# can i incorporate the census data i just found?
 r2 <- regression_two(panel, mid_vars = c("white", "female"), extra_vars = c("college", "employed"))
 r2$table
 regression_two(panel, mid_vars = "college", extra_vars = c("employed", "med_income"))
@@ -104,6 +109,6 @@ summarise_gaps(income_level_rises, "turnout_diff", by = "Year")
 results <- simulate_to(reg_model = m2, past_data = panel, n_sim  = 1000,
                        treatment_var = "employed", treatment = 3) # +3 percentage points employed
 results$turnout_summary
-# not the best format for output; maybe a graph?
+# not the best format for output; maybe do the iplot graph?
 
 

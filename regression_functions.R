@@ -51,9 +51,6 @@ regression_one <- function(turnout) {
   
   tab <- etable(models, headers = names(models), fitstat = ~ n + r2 + wr2)
   
-  # ADD THIS??
-  # m_full <- feols(Turnout ~ COVI + reg_rate | State + Year, 
-                  #                                 data = turnout, weights = ~VEP, cluster = ~State)
   return(list(models = models, table = tab, mde = mde_for(unweighted, turnout)))
 }
 
@@ -128,14 +125,13 @@ robustness_check <- function(turnout) {
   turnout <- turnout %>%
     arrange(State, Year) %>%
     group_by(State) %>%
-    mutate(covi_lead = if_else(lead(Year) == Year + 4), lead(COVI), NA_real_) %>%
+    mutate(covi_lead = if_else(lead(Year) == Year + 4, lead(COVI), NA_real_)) %>%
     ungroup()
   lead_sample <- filter(turnout, !is.na(covi_lead))
   
   models <- list(
     "Base" = fit_twfe("Turnout", "COVI", turnout, weights = ~VEP),
-    "No 2020" = fit_twfe("Turnout", "COVI", filter(turnout, Year != 2020),
-                         weights = ~VEP),
+    "No 2020" = fit_twfe("Turnout", "COVI", filter(turnout, Year != 2020), weights = ~VEP),
     "Base (lead sample)" = fit_twfe("Turnout", "COVI", lead_sample, weights = ~VEP),
     "Leading COVI" = fit_twfe("Turnout", "COVI + covi_lead", lead_sample, weights = ~VEP))
   
@@ -143,7 +139,7 @@ robustness_check <- function(turnout) {
        table  = etable(models, headers = names(models), fitstat = ~ n + r2 + wr2))
 }
 
-#' @description 2020 dose-response event study. Each state's change in COVI
+#' @description 2020 event study. Each state's change in COVI
 #' between a base year and the COVID shock year is interacted with year dummies. 
 #' Pre-period coefficients are a pre-trend check; shock-year
 #' and later coefficients show whether larger COVI changes were followed by
@@ -166,20 +162,5 @@ covid_event_study <- function(panel, outcomes = c("Turnout", "Registration", "co
   
   list(models = models, data = panel2) # i don't think i need to return the data
 }
-
-
-
-# ## 2020 stuff - should I do this with Registration rate and conditional turnout too?
-# chg <- panel %>%
-#   filter(Year %in% c(2016, 2020)) %>%
-#   select(State, Year, COVI) %>%
-#   pivot_wider(names_from = Year, values_from = COVI, names_prefix = "y") %>%
-#   transmute(State, dCOVI = y2020 - y2016)
-# 
-# panel2 <- left_join(panel, chg, by = "State")
-# 
-# es <- feols(Turnout ~ i(Year, dCOVI, ref = 2016) | State + Year,
-#             data = panel2, weights = ~VEP, vcov = ~State)
-# iplot(es)
 
 
