@@ -21,13 +21,11 @@ simulate_to <- function(reg_model, past_data, n_sim, treatment_var, treatment,
   if(!treatment_var %in% names(past_data)){
     stop("This variable does not exist in the dataset.")
   }
-  
   ## specify state of interest
   if (!is.null(state1)) {
     past_data <- past_data %>%
       filter(State %in% state1)
   }
-  
   ## specify year of interest
   if (!is.null(year1)) {
     past_data <- past_data %>%
@@ -113,6 +111,49 @@ simulate_to <- function(reg_model, past_data, n_sim, treatment_var, treatment,
   list(simulations = simulations, turnout_summary = turnout_summary, 
        comparative_plot = comparative_plot)
   
+}
+
+# multivariate version
+simulate_scenario <- function(reg_model, past_data, n_sim = 1000, modify) {
+  # extract dependent variable from model
+  outcome <- all.vars(formula(reg_model))[1]
+  outcome <- as.character(outcome)
+  
+  # extract regression coefficients and variance-covariance matrix
+  coefs <- coef(reg_model)
+  vcov_matrix <- vcov(reg_model)
+  
+  # modify the data
+  new_data <- modify(past_data)
+  
+  # predicts impact on outcome variable
+  prediction <- predict(reg_model, newdata = new_data)
+  
+  # simulate coefficient draws from a multivariate normal distribution
+  simulations <- mvrnorm(n = n_sim, mu = coefs, Sigma = vcov_matrix)
+  
+  sim_outcomes <- sapply(1:n_sim, function(i){
+    sim_prediction <- prediction + 
+      (simulations[i, ]- coefs) %*% t(model.matrix(reg_model, new_data))
+    # bound simulations between 0 and 100
+    pmin(100, pmax(0, simulated_prediction))
+  })
+  
+  # label results
+  rownames(simulations) <- paste(past_data$State, past_data$Year, sep = "_")
+  colnames(simulations) <- paste0("Simulation_", 1:n_sim)
+  
+  # summarize results using observed outcomes as the baseline
+  outcome_summary <- data.frame(
+    state = past_data$State,
+    year = past_data$Year,
+    baseline = past_data[[outcome]],
+    mean_outcome = rowMeans(simulations),
+    sd_outcome = apply(simulations, 1, sd),
+    lower_CI = apply(simulations, 1, quantile, 0.025, na.rm = TRUE),
+    upper_CI = apply(simulations, 1, quantile, 0.975, na.rm = TRUE))
+  
+  list(simulations = simulations, outcome_summary = outcome_summary)
 }
 
 # model <- feols(Turnout ~ COVI | State + Year, 
