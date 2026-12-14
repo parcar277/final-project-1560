@@ -114,8 +114,8 @@ simulate_to <- function(reg_model, past_data, n_sim, treatment_var, treatment,
 }
 
 # multivariate version
-
-simulate_scenario <- function(reg_model, past_data, n_sim = 1000, modify, bound = FALSE) {
+simulate_scenario <- function(reg_model, past_data, n_sim = 1000, modify, bound = FALSE,
+                              state1 = NULL, year1 = NULL) {
   if (length(n_sim) != 1 || is.na(n_sim) ||
       n_sim < 2 || n_sim != as.integer(n_sim)) {
     stop("n_sim must be an integer greater than or equal to 2.")
@@ -124,6 +124,23 @@ simulate_scenario <- function(reg_model, past_data, n_sim = 1000, modify, bound 
   if (!is.function(modify)) {
     stop("modify must be a function.")
   }
+  
+  ## specify state of interest
+  if (!is.null(state1)) {
+    past_data <- past_data %>%
+      filter(State %in% state1)
+  }
+  ## specify year of interest
+  if (!is.null(year1)) {
+    past_data <- past_data %>%
+      filter(Year %in% year1)
+  }
+  
+  ## check if data for state/year specification exist
+  if (nrow(past_data) == 0) {
+    stop("No observations match the chosen state and year.")
+  }
+  
   outcome <- all.vars(formula(reg_model))[1]
   
   # extract dependent variable from model
@@ -184,8 +201,8 @@ simulate_scenario <- function(reg_model, past_data, n_sim = 1000, modify, bound 
   
   # summarize results using observed outcomes as the baseline
   outcome_summary <- data.frame(
-    state = past_data$State,
-    year = past_data$Year,
+    State = past_data$State,
+    Year = past_data$Year,
     baseline = past_data[[outcome]],
     mean_outcome = rowMeans(sim_outcomes),
     sd_outcome = apply(sim_outcomes, 1, sd),
@@ -194,6 +211,43 @@ simulate_scenario <- function(reg_model, past_data, n_sim = 1000, modify, bound 
   
   outcome_summary$mean_change <-outcome_summary$mean_outcome - outcome_summary$baseline
   
-  list(simulations = sim_outcomes, coefficients = coef_draws,
-       outcome_summary = outcome_summary)
+  # merge simplified original and simulated outcome data
+  
+  outcome_simple <- outcome_summary %>%
+    dplyr::select(State, Year, mean_outcome)
+  
+  past_data_simple <- past_data %>%
+    dplyr::select(State, Year, all_of(outcome))
+  
+  compared_outcome <- left_join(outcome_simple, past_data_simple, by = c("State", "Year"))
+  
+  # join checks
+  stopifnot(anyDuplicated(outcome_simple[c("State", "Year")]) == 0)
+  stopifnot(anyDuplicated(past_data_simple[c("State", "Year")])==0)
+  
+  # pivot merged data to longer format
+  compared_outcome <- compared_outcome %>%
+    rename(actual_outcome = all_of(outcome),
+           simulated_outcome = mean_outcome) %>%
+    pivot_longer(
+      cols = c(actual_outcome, simulated_outcome),
+      names_to = "outcome_which",
+      values_to = "outcome"
+    )
+  
+  ## Create plot comparing actual and simulated outcomes
+  
+  comparative_plot <- NULL
+  
+  if (!is.null(state1)) {
+    comparative_plot <- ggplot(compared_outcome,aes(x = factor(Year), y = outcome, fill = outcome_which)) +
+      geom_col(position = "dodge") + facet_wrap(~State) +
+      labs(title = "Actual vs. Simulated Outcome",
+           x = "Election year",
+           y = outcome,
+           fill = "Outcome Type") + theme_minimal()
+  }
+  
+  list(simulations = sim_outcomes, outcome_summary = outcome_summary, 
+       comparative_plot = comparative_plot)
 }
