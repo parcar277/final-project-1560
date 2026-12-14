@@ -18,22 +18,25 @@ set.seed(123)
 years_census <- c(2008, 2012, 2016, 2019, 2024)
 years <- c(2008, 2012, 2016, 2020, 2024)
 
-# PRIVATE CENSUS DATA LOADING - REMOVE THIS BEFORE FINAL SUBMISSION?
-# load census data - contains the following variables:
-# STATEFIP, AGE, SEX, RACE, Educational Attainment (EDUC), Employment Status (EMPSTAT),
-# and Income (INCWAGE)
+# ------------------------------------------------------------------------------
+# 1. DATA IMPORTATION AND CLEANING
+# ------------------------------------------------------------------------------
+
+# We uploaded cleaned census data because the file was too big to publish. 
+# the below code is demonstrative; do not run.
 if (!require("ipumsr")) stop("Reading IPUMS data into R requires the ipumsr package.
                              It can be installed using the following command: install.packages('ipumsr')")
 ddi <- read_ipums_ddi("/Users/juliakostin/Desktop/Fall 2026/Stat 1560/usa_00003.xml")
 data <- read_ipums_micro(ddi)
-subset_df <- data[sample(nrow(data), size = 10000), ]
-
-# PUBLIC CENSUS DATA LOADING: USE THIS IF YOU ARE NOT PARIS OR JULIA
-# data <- read.csv('data/census.csv')
 
 # handle census data
 data_clean <- clean_census(data)
 demo_state <- estimate_sample(data_clean) # adjusts for survey design
+
+# PUBLIC CENSUS DATA LOADING: USE THIS IF YOU ARE NOT PARIS OR JULIA
+# write.csv(demo_state, file = "data/demo_state", col.names = FALSE) # save tonight
+# data <- read.csv('data/census.csv')
+
 
 votes <- read.csv('data/voter-turnout-count.csv') # voting data
 voters <- read.csv('data/possible-voter-count.csv') # eligible voters
@@ -42,21 +45,45 @@ covi <- read_excel("data/COVI Values 1996-2024 website.xlsx") # cost of voting d
 # combine the two voting data sets in a function in functions.R
 turnout <- clean_df(voters, votes, covi) 
 
-# heatmap of voter turnouts by state to examine for initial patterns - KEEP OR REMOVE?
-ggplot(turnout, aes(x = Year, y = State, fill = Turnout)) +
-  geom_tile(color = "white") +
-  scale_fill_gradient(low = "white", high = "steelblue") +
-  labs(title = "Voter Turnout by State Across Presidential Elections",
-    x = "Election Year",
-    fill = "Turnout") + theme_minimal()
 
-# can i make a heatmap look like the actual map? and maybe do that for change over time?
+# ------------------------------------------------------------------------------
+# 2. EXPLORATORY DATA ANALYSIS
+# ------------------------------------------------------------------------------
+# plot turnout relative to national average per state-year
+turnout %>%
+  group_by(Year) %>%
+  mutate(gap = Turnout - weighted.mean(Turnout, VEP)) %>%
+  ungroup() %>%
+  mutate(State = reorder(State, gap, FUN = mean)) %>%
+  ggplot(aes(factor(Year), State, fill = gap)) + geom_tile(color = "white") +
+  scale_fill_gradient2(low = "firebrick", mid = "white", high = "steelblue",
+                       midpoint = 0, name = "Gap (%)") +
+  labs(title = "Turnout Relative to the National Average",
+       x = "Election Year") +
+  theme_minimal()
 
-# REGRESSION ANALYSIS
+# plot turnout vs COVI
+turnout %>%
+  arrange(State, Year) %>%
+  group_by(State) %>%
+  mutate(dTurnout = Turnout - lag(Turnout),
+         dCOVI = COVI - lag(COVI)) %>%
+  ungroup() %>%
+  filter(!is.na(dTurnout), !is.na(dCOVI)) %>%
+  ggplot(aes(x = dCOVI, y = dTurnout)) +
+  geom_hline(yintercept = 0, color = "gray") +
+  geom_vline(xintercept = 0, color = "gray") +
+  geom_point(alpha = 0.6, color = "steelblue") +
+  geom_smooth(method = "lm", se = TRUE, color = "firebrick", linewidth = 0.7) +
+  facet_wrap(~ Year) +
+  labs(title = "Change in Turnout vs. Change in Cost of Voting",
+       x = "Change in COVI", y = "% Change in Turnout") +
+  theme_minimal()
+
 
 # run a robustness check: whether the main estimate holds up when we change the sample/specification
 rc <- robustness_check(turnout)
-coefplot(rc$models, keep = "COVI") # what is this and shoul di use this for other functions?
+coefplot(rc$models, keep = "COVI") # is this preferred display method
 
 # COVID event study - may remove
 es <- covid_event_study(panel)
@@ -64,11 +91,19 @@ iplot(es$models)
 iplot(es$models[[1]])
 etable(es$models)
 
+# ------------------------------------------------------------------------------
+# 3. SIMPLE REGRESSION
+# ------------------------------------------------------------------------------
+
 # run the first panel regression on turnout data; outputs a table comparing models
-r1 <- regression_one(turnout)
+r1 <- simple_regression(turnout)
 r1$table
-r1$mde$mde_per_sd # minimum detectable effect
-saveRDS(r1, file = file.path("results", "regression_one.rds"))
+r1$mde$mde_per_se # minimum detectable effect
+saveRDS(r1, file = file.path("results", "simple_regression"))
+
+# ------------------------------------------------------------------------------
+# 3. FULL REGRESSION
+# ------------------------------------------------------------------------------
 
 # combine census and turnout data
 panel <- turnout %>%
@@ -76,19 +111,31 @@ panel <- turnout %>%
   # drop NA values before predictions and simulations
   filter(if_all(c(Turnout, COVI, med_income, employed, college), ~ !is.na(.x)))
 
-
 # check to ensure merge worked properly
 stopifnot(all(colSums(is.na(panel[, c("white", "black", "female", "college", 
                                       "employed", "med_income")])) == 0))
 
 # run the second panel regression on full data set
-# UPDATE THESE TO LOOK AT REGISTRATION AND COND-REG TOO - SELECT FULL SET
-# should probably add age too - figure out final combination
-# can i incorporate the census data i just found?
-r2 <- regression_two(panel, mid_vars = c("white", "female"), extra_vars = c("college", "employed"))
+r2 <- full_regression(panel, dep_var = "Turnout", mid_vars = c("employed", "college"), 
+                      extra_vars = c("white", "female", "med_income"))
 r2$table
-regression_two(panel, mid_vars = "college", extra_vars = c("employed", "med_income"))
-model2 <- regression_two(panel, extra_vars = c("med_income", "college", "employed"))
+r3 <- full_regression(panel, dep_var = "Registration", mid_vars = c("employed", "college"), 
+                      extra_vars = c("white", "female", "med_income"))
+r3$table
+r4 <- full_regression(panel, dep_var = "cond_turnout", mid_vars = c("employed", "college"), 
+                      extra_vars = c("white", "female", "age"))
+r4$table
+saveRDS(r2, "results/turnout_results.rds")
+saveRDS(r3, "results/registration_results.rds")
+saveRDS(r4, "results/conditional_turnout_results.rds")
+
+
+
+# ------------------------------------------------------------------------------
+# 3. WHAT DO I CALL THIS SECTION
+# ------------------------------------------------------------------------------
+
+model2 <- full_regression(panel, extra_vars = c("med_income", "college", "employed"))
 
 # COUNTERFACTUAL SCENARIOS - are these for testing the simulation?
 m2 <- model2$models[["Controls"]] 
@@ -106,7 +153,10 @@ employment_up_3pts <- run_scenario(m2, panel, function(d) mutate(d, employed = e
 summarise_gaps(income_level_rises, "turnout_diff", by = "Year")
 
 
-# SIMULATION CODE
+# ------------------------------------------------------------------------------
+# 4. WRITE THE CODE TO RUN THE SIMULATION
+# ------------------------------------------------------------------------------
+
 results <- simulate_to(reg_model = m2, past_data = panel, n_sim  = 1000,
                        treatment_var = "employed", treatment = 3, 
                        state1 = c("Mississippi", "Connecticut")) # +3 percentage points employed

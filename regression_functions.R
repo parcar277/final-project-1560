@@ -71,7 +71,7 @@ fit_twfe <- function(outcomes, rhs, data, weights = NULL) {
 #' @param turnout data frame produced by clean_df()
 #' @return list with models (named list of fixest models), table (etable
 #'         output), and mde (minimum detectable effect of the baseline model)
-regression_one <- function(turnout) {
+simple_regression <- function(turnout) {
   # checks
   required_vars <- c("State", "Year", "Turnout", "COVI", "Registration", "cond_turnout", "VEP")
   missing_vars <- setdiff(required_vars, names(turnout))
@@ -108,7 +108,7 @@ regression_one <- function(turnout) {
 #' @param extra_vars character vector of controls added on top of mid_vars in
 #'        the final model 
 #' @return list with models and table
-regression_two <- function(turnout_full, dep_var = "Turnout", mid_vars = NULL, extra_vars) {
+full_regression <- function(turnout_full, dep_var = "Turnout", mid_vars = NULL, extra_vars) {
   # checks for valid variable inputs
   missing_vars <- setdiff(c(mid_vars, extra_vars), names(turnout_full))
   if (length(missing_vars) > 0){
