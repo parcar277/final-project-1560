@@ -6,6 +6,17 @@
 #' @return named list: mde_per_unit (in outcome units per 1 unit of var),
 #'         mde_per_sd (in outcome units per 1 SD of var)
 mde_for <- function(model, data, mult = 2.8) {
+  # checks
+  if (!inherits(model, "fixest")) {
+    stop("model must be a fixest regression model.")
+  }
+  if (!"COVI" %in% names(data)) {
+    stop("data must contain COVI.")
+  }
+  if (length(mult) != 1 || !is.finite(mult) || mult <= 0) {
+    stop("mult must be a positive finite number.")
+  }
+  
   per_unit <- unname(mult * se(model)["COVI"]) # multiplies standard error by power
   list(mde_per_unit = per_unit,
        mde_per_se = per_unit * sd(data[["COVI"]], na.rm = TRUE))
@@ -19,6 +30,19 @@ mde_for <- function(model, data, mult = 2.8) {
 #' @param weights NULL for unweighted, or a one-sided formula such as ~VEP
 #' @return model as a fixest object
 fit_twfe <- function(outcomes, rhs, data, weights = NULL) {
+  # checks
+  if (missing(outcomes) || length(outcomes) == 0 || anyNA(outcomes) || any(outcomes == "")) {
+    stop("Provide at least one valid outcome variable.")
+  }
+  
+  if (missing(rhs) || length(rhs) != 1 || is.na(rhs) || rhs == "") {
+    stop("rhs must be a nonempty formula expression.")
+  }
+  
+  if (!all(c("State", "Year") %in% names(data))) {
+    stop("data must contain State and Year.")
+  }
+  
   # creates the left hand side of the formula
   lhs <- if(length(outcomes) > 1) {
     paste0("c(", paste(outcomes, collapse = ", "), ")")
@@ -27,6 +51,16 @@ fit_twfe <- function(outcomes, rhs, data, weights = NULL) {
   }
   # converts given independent variables into formula
   fml <- as.formula(paste(lhs, "~", rhs, "| State + Year"))
+  
+  required_vars <- all.vars(fml)
+  missing_vars <- setdiff(required_vars, names(data))
+  if (length(missing_vars) > 0) {
+    stop(
+      "Missing variables: ",
+      paste(missing_vars, collapse = ", ")
+    )
+  }
+  
   feols(fml, data = data, weights = weights, vcov = ~State)
 }
 
@@ -40,6 +74,17 @@ fit_twfe <- function(outcomes, rhs, data, weights = NULL) {
 #' @return list with models (named list of fixest models), table (etable
 #'         output), and mde (minimum detectable effect of the baseline model)
 regression_one <- function(turnout) {
+  # checks
+  if (nrow(turnout) == 0) {
+    stop("turnout contains no observations.")
+  }
+  
+  # check missing values
+  na_counts <- colSums(is.na(turnout[required_vars]))
+  if (any(na_counts > 0)) {
+    warning("Missing values detected")
+  }
+  
   unweighted <- fit_twfe("Turnout", "COVI", turnout)
   weighted <- fit_twfe(c("Turnout", "Registration", "cond_turnout"), "COVI",
                        turnout, weights = ~VEP)
@@ -48,8 +93,9 @@ regression_one <- function(turnout) {
                                                       c("Weighted", "Registration", "Conditional Turnout")))
   
   tab <- etable(models, headers = names(models), fitstat = ~ n + r2 + wr2)
+  mde <- mde_for(unweighted, turnout)
   
-  return(list(models = models, table = tab, mde = mde_for(unweighted, turnout)))
+  return(list(models = models, table = tab, mde = mde))
 }
 
 #' @description Does the COVI-turnout relationship survive demographic controls?
@@ -66,11 +112,25 @@ regression_two <- function(turnout_full, dep_var = "Turnout", mid_vars = NULL, e
   if (length(missing_vars) > 0){
     stop("Not in data: ", paste(missing_vars))
   }
-  if(length(dep_var) > 1){
-    stop("Too many dependent variables")
+  if (length(dep_var) != 1 || is.na(dep_var) || dep_var == "") {
+    stop("Provide exactly one valid dependent variable.")
   }
+  if (is.null(mid_vars)) mid_vars <- character(0)
+  if (is.null(extra_vars)) extra_vars <- character(0)
   if (length(mid_vars) == 0 && length(extra_vars) == 0) {
     stop("Provide at least one of mid_vars or extra_vars.")
+  }
+  if (anyNA(c(mid_vars, extra_vars)) ||
+      any(c(mid_vars, extra_vars) == "")) {
+    stop("Control variable names cannot be missing or empty.")
+  }
+  
+  if (anyDuplicated(c(mid_vars, extra_vars))) {
+    stop("Duplicate control variables detected.")
+  }
+  
+  if ("COVI" %in% c(mid_vars, extra_vars)) {
+    stop("COVI should not be included in mid_vars or extra_vars.")
   }
   
   # csw0() = cumulative stepwise, including the no-controls baseline
