@@ -58,7 +58,7 @@ coefplot(rc$models, keep = "COVI") # what is this and shoul di use this for othe
 # COVID event study - may remove
 es <- covid_event_study(panel)
 iplot(es$models)
-iplot(es$models[[3]])
+iplot(es$models[[1]])
 etable(es$models)
 
 # run the first panel regression on turnout data; outputs a table comparing models
@@ -97,3 +97,26 @@ income_level_rises <- run_scenario(m2, panel, function(d) mutate(d, MED_INCOME =
 employment_up_3pts <- run_scenario(m2, panel, function(d) mutate(d, employed = employed + 3))
 
 
+# SIMULATION CODE
+results <- simulate_to(reg_model = m2,
+                       past_data = panel,
+                       n_sim  = 1000,
+                       treatment_var = "employed",
+                       treatment = 3) # +3 percentage points employed
+
+results$turnout_summary
+
+
+
+# ## 2020 stuff - should I do this with Registration rate and conditional turnout too?
+# chg <- panel %>%
+#   filter(Year %in% c(2016, 2020)) %>%
+#   select(State, Year, COVI) %>%
+#   pivot_wider(names_from = Year, values_from = COVI, names_prefix = "y") %>%
+#   transmute(State, dCOVI = y2020 - y2016)
+# 
+# panel2 <- left_join(panel, chg, by = "State")
+# 
+# es <- feols(Turnout ~ i(Year, dCOVI, ref = 2016) | State + Year,
+#             data = panel2, weights = ~VEP, vcov = ~State)
+# iplot(es) 
