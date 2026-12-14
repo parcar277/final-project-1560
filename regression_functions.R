@@ -174,7 +174,7 @@ summarise_gaps <- function(data, gap, by = "Year", weight = "VEP") {
 #'  3. baseline on the lead-COVI sample 
 #'  4. placebo: adds next election's COVI. Future rules shouldn't change current
 #'     turnout, so its coefficient should be near zero
-#' @param turnout data frame with State, Year, Turnout, COVI, VEP
+#' @param turnout data frame 
 #' @return list with models and table
 robustness_check <- function(turnout) {
   turnout <- turnout %>%

@@ -35,9 +35,7 @@ data_clean <- clean_census(data)
 demo_state <- estimate_sample(data_clean) # adjusts for survey design
 
 # PUBLIC CENSUS DATA LOADING: USE THIS IF YOU ARE NOT PARIS OR JULIA
-# write.csv(demo_state, file = "data/demo_state", col.names = FALSE) # save tonight
-# data <- read.csv('data/census.csv')
-
+# demo_state <- read.csv('data/demo_state')
 
 votes <- read.csv('data/voter-turnout-count.csv') # voting data
 voters <- read.csv('data/possible-voter-count.csv') # eligible voters
@@ -61,6 +59,7 @@ turnout %>%
   labs(title = "Turnout Relative to the National Average",
        x = "Election Year") +
   theme_minimal()
+# ggsave("result/my_plot.png", plot = p, width = 6, height = 4) if yes
 
 # plot turnout vs COVI
 turnout %>%
@@ -129,7 +128,6 @@ r4$table
 saveRDS(r2, "results/turnout_results.rds")
 saveRDS(r3, "results/registration_results.rds")
 saveRDS(r4, "results/conditional_turnout_results.rds")
-
 
 
 # ------------------------------------------------------------------------------
