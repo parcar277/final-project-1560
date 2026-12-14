@@ -115,18 +115,6 @@ simulate_to <- function(reg_model, past_data, n_sim, treatment_var, treatment,
   
 }
 
-results<-simulate_to(reg_model = model2,
-                     past_data = summary,
-                     n_sim = 5,
-                     treatment_var = "UNEMPLOYED",
-                     treatment = 0.06,
-                     state1 = c("New York", "Louisiana"))
-
-results$simulations
-results$turnout_summary
-results$comparative_plot
-
-View(results$comparative_plot)
 # model <- feols(Turnout ~ COVI | State + Year, 
 #                data = turnout, vcov = ~State)
 # m1 <- feols(Turnout ~ COVI | State + Year,
