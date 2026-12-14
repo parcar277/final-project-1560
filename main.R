@@ -108,8 +108,11 @@ summarise_gaps(income_level_rises, "turnout_diff", by = "Year")
 
 # SIMULATION CODE
 results <- simulate_to(reg_model = m2, past_data = panel, n_sim  = 1000,
-                       treatment_var = "employed", treatment = 3) # +3 percentage points employed
+                       treatment_var = "employed", treatment = 3, 
+                       state1 = c("Mississippi", "Connecticut")) # +3 percentage points employed
+
 results$turnout_summary
+results$comparative_plot
 # not the best format for output; maybe do the iplot graph?
 
 
