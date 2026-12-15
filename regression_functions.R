@@ -19,7 +19,7 @@ mde_for <- function(model, data, mult = 2.8) {
   
   per_unit <- unname(mult * se(model)["COVI"]) # multiplies standard error by power
   list(mde_per_unit = per_unit,
-       mde_per_se = per_unit * sd(data[["COVI"]], na.rm = TRUE))
+       mde_per_sd = per_unit * sd(data[["COVI"]], na.rm = TRUE))
 }
 
 #' @description Two-way (state + year) fixed effects with state-clustered SEs.

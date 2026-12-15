@@ -98,7 +98,7 @@ saveRDS(es, file = file.path("results", "COVID_event_study"))
 # run the first panel regression on turnout data; outputs a table comparing models
 r1 <- simple_regression(turnout)
 r1$table
-r1$mde$mde_per_se # minimum detectable effect
+r1$mde$mde_per_sd # minimum detectable effect
 saveRDS(r1, file = file.path("results", "simple_regression"))
 
 # ------------------------------------------------------------------------------
