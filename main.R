@@ -117,7 +117,7 @@ r3 <- full_regression(panel, dep_var = "Registration", mid_vars = c("employed", 
                       extra_vars = c("white", "female", "med_income"))
 r3$table
 r4 <- full_regression(panel, dep_var = "cond_turnout", mid_vars = c("employed", "college"), 
-                      extra_vars = c("white", "female", "age"))
+                      extra_vars = c("white", "female", "med_income"))
 r4$table
 saveRDS(r2, "results/turnout_results.rds")
 saveRDS(r3, "results/registration_results.rds")
@@ -150,7 +150,7 @@ summarise_gaps(income_level_rises, "turnout_diff", by = "Year")
 
 results <- simulate_to(reg_model = m2, past_data = panel, n_sim  = 1000,
                        treatment_var = "employed", treatment = 3, 
-                       state1 = c("Mississippi", "Connecticut")) 
+                       state1 = c("MS", "CT")) 
 
 results$turnout_summary
 results$comparative_plot
