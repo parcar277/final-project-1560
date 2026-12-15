@@ -2,6 +2,8 @@
 library(testthat)
 library(fixest)
 
+source("main.R")
+
 set.seed(123)
 d <- expand.grid(State = paste0("S", seq_len(10)),
                  Year = 2000 + seq_len(8),
@@ -202,4 +204,28 @@ test_that("run_scenario does not mutate the input data", {
 
 test_that("run_scenario errors if modify is not a function", {
   expect_error(run_scenario(m, d, "not a function"))
+})
+
+# 6. simulation_to
+
+test_that("simulation runs n_sim times", {
+  expect_equal(ncol(results_two_states$simulations), 1000)
+})
+
+test_that("number of observations match for chosen states", {
+  expect_equal(nrow(results_two_states$turnout_summary), 6)
+})
+
+test_that("each state has observations for all five election years", {
+  each_state_years <- results_all_states$turnout_summary %>%
+    group_by(state) %>%
+    summarize(n_years = length(unique(year)))
+  
+  expect_true(all(each_state_years$n_years == 5))
+})
+
+test_that("invalid arguments will stop function from running", {
+  expect_error(simulate_to(m2, panel, 10, "invalid_var", 3), "variable not in dataset")
+  expect_error(simulate_to(m2, panel, 10, "employed", 3, state1 = "67"), "state not in dataset")
+  expect_error(simulate_to(m2, panel, 10, "employed", 3, year1 = "67"), "year not in dataset")
 })

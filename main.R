@@ -150,12 +150,17 @@ summarise_gaps(income_level_rises, "turnout_diff", by = "Year")
 # ------------------------------------------------------------------------------
 # 6. SIMULATION CODE
 # ------------------------------------------------------------------------------
+results_all_states <- simulate_to(reg_model = m2, past_data = panel, n_sim = 1000,
+                       treatment_var = "med_income", treatment = 1500) 
 
-results <- simulate_to(reg_model = m2, past_data = panel, n_sim  = 1000,
+results_all_states$turnout_summary
+results_all_states$comparative_plot
+
+results_two_states <- simulate_to(reg_model = m2, past_data = panel, n_sim = 1000,
                        treatment_var = "employed", treatment = 3, 
-                       state1 = c("MS", "CT")) 
+                       state1 = c("MS", "CT"), year1 = c(2008, 2012, 2016)) 
 
-results$turnout_summary
-results$comparative_plot
+results_two_states$turnout_summary
+results_two_states$comparative_plot
 
 

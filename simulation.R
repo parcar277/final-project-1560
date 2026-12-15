@@ -1,26 +1,39 @@
 library(tidyverse)
+library(dplyr)
 library(readxl)
 library(fixest)
 library(survey)
 
-# ideas:
-# modular: pick which parameters (race etc) 
-# pick what number of states you are looking at/threshold for a good/bad state
-# simulate a fake state and test it on the different COVI scores?
-
-
+#' Election turnout simulator
+#' 
+#' @description Simulates turnout results for the past five election years based
+#' on changes in demographic variables
+#' 
 #' @param reg_model model
 #' @param past_data panel used for prediction
 #' @param n_sim number of simulations to run
 #' @param treatment_var name of the variable being treated
 #' @param treatment amount added to treatment_var (same units as the variable)
+#' 
+#' @result Named list simulations containing all turnout results simulations ran
+#' @result Named list turnout_summary containing summarized simulation results,
+#' including mean, standard deviation, and confidence interval
+#' @result Bar plot comparative_plot, side-by-side bar plot of actual vs. simulated
+#' turnout results per state per year 
+
 simulate_to <- function(reg_model, past_data, n_sim, treatment_var, treatment, 
                         state1 = NULL, year1 = NULL) {
   
   ## check if given treatment_var is in dataset
   if(!treatment_var %in% names(past_data)){
-    stop("This variable does not exist in the dataset.")
+    stop("Variable not in dataset.")
   }
+  
+  ## check if given treatment_var is in model
+  if (!treatment_var %in% names(coef(reg_model))) {
+    stop("Variable does not have an estimated coefficient.")
+  }
+  
   ## specify state of interest
   if (!is.null(state1)) {
     past_data <- past_data %>%
@@ -36,8 +49,6 @@ simulate_to <- function(reg_model, past_data, n_sim, treatment_var, treatment,
   if (nrow(past_data) == 0) {
     stop("No observations match the chosen state and year.")
   }
-  
-  ## WRITE EXPECT EQUAL TEST TO CHECK IF # OF YEARS FOR EACH STATE MATCH ##
   
   # extract treatment coefficient and its standard error
   var_coef <- coef(reg_model)[treatment_var]
