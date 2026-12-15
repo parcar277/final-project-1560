@@ -194,26 +194,5 @@ robustness_check <- function(turnout) {
        table  = etable(models, headers = names(models), fitstat = ~ n + r2 + wr2))
 }
 
-#' @description 2020 event study with 2016 as the reference year.
-#' Did states whose cost of voting changed more between 2016 and 2020 see a 
-#' different change in turnout than states whose cost changed less?
-#' @param panel data frame 
-#' @param outcomes dependent variables
-#' @return models
-covid_event_study <- function(panel, outcomes = c("Turnout", "Registration", "cond_turnout")) {
-  chg <- panel %>%
-    filter(Year %in% c(2016, 2020)) %>%
-    dplyr::select(State, Year, COVI) %>%
-    pivot_wider(names_from = Year, values_from = COVI, names_prefix = "y") %>%
-    transmute(State, dCOVI = y2020 - y2016) # difference in COVI from 2020 to 2016
-  
-  panel2 <- left_join(panel, chg, by = "State")
-  
-  rhs <- sprintf("i(Year, dCOVI, ref = %d)", 2016)
-  models <- fit_twfe(outcomes, rhs, panel2, weights = ~VEP)
-  # outcome ~ dCOVI + Year
-  
-  list(models = models)
-}
 
 

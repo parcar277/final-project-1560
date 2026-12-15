@@ -166,3 +166,41 @@ test_that("full_regression respects dep_var", {
   deps <- vapply(res$models, function(m) all.vars(m$fml)[1], character(1))
   expect_true(all(deps == "Registration"))
 })
+
+# 5. Run Scenario
+# model is a simple TWFE model; baseline_turnout = its own fitted prediction
+d$baseline_turnout <- predict(m, newdata = d)
+
+test_that("run_scenario with an identity modify gives zero differences", {
+  out <- run_scenario(m, d, identity)
+  expect_equal(out$turnout_diff, rep(0, nrow(d)), tolerance = 1e-8)
+  expect_equal(out$simulated_turnout, out$baseline_turnout, tolerance = 1e-8)
+})
+
+test_that("run_scenario difference equals coef * change in COVI", {
+  b <- unname(coef(m)["COVI"])
+  out <- run_scenario(m, d, function(df) { df$COVI <- df$COVI - 0.5; df })
+  expect_equal(out$turnout_diff, rep(-0.5 * b, nrow(d)))
+})
+
+test_that("run_scenario keeps rows and columns and adds the two new ones", {
+  out <- run_scenario(m, d, function(df) { df$COVI <- df$COVI + 1; df })
+  
+  expect_equal(nrow(out), nrow(d))
+  expect_true(all(names(d) %in% names(out)))
+  expect_true(all(c("simulated_turnout", "turnout_diff") %in% names(out)))
+  expect_equal(out$turnout_diff, out$simulated_turnout - out$baseline_turnout)
+})
+
+test_that("run_scenario does not mutate the input data", {
+  before <- d
+  run_scenario(m, d, function(df) { df$COVI <- df$COVI + 1; df })
+  
+  expect_identical(d, before)
+  expect_false("simulated_turnout" %in% names(d))
+})
+
+
+test_that("run_scenario errors if modify is not a function", {
+  expect_error(run_scenario(m, d, "not a function"))
+})
