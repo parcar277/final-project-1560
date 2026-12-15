@@ -60,7 +60,6 @@ turnout %>%
   labs(title = "Turnout Relative to the National Average",
        x = "Election Year") +
   theme_minimal()
-# ggsave("result/my_plot.png", plot = p, width = 6, height = 4) if yes
 
 # plot turnout vs COVI
 turnout %>%
@@ -76,7 +75,7 @@ turnout %>%
   geom_point(alpha = 0.6, color = "steelblue") +
   geom_smooth(method = "lm", se = TRUE, color = "firebrick", linewidth = 0.7) +
   facet_wrap(~ Year) +
-  labs(title = "Change in Turnout vs. Change in Cost of Voting",
+  labs(title = "Change in Turnout vs. Change in COVI",
        x = "Change in COVI", y = "% Change in Turnout") +
   theme_minimal()
 
@@ -85,12 +84,6 @@ rc <- robustness_check(turnout)
 ggcoefplot(rc$models, keep = "COVI") + theme(legend.position = "bottom")
 rc$table
 saveRDS(rc, file = file.path("results", "robustness_check"))
-
-# COVID event study
-es <- covid_event_study(turnout)
-ggiplot(es$models) + theme(legend.position = "bottom")
-etable(es$models)
-saveRDS(es, file = file.path("results", "COVID_event_study"))
 
 # ------------------------------------------------------------------------------
 # 3. SIMPLE REGRESSION
