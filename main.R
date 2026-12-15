@@ -25,17 +25,18 @@ years <- c(2008, 2012, 2016, 2020, 2024)
 
 # We uploaded cleaned census data because the file was too big to publish. 
 # the below code is demonstrative; do not run.
-if (!require("ipumsr")) stop("Reading IPUMS data into R requires the ipumsr package.
-                             It can be installed using the following command: install.packages('ipumsr')")
-ddi <- read_ipums_ddi("/Users/juliakostin/Desktop/Fall 2026/Stat 1560/usa_00003.xml")
-data <- read_ipums_micro(ddi)
 
-# handle census data
-data_clean <- clean_census(data)
-demo_state <- estimate_sample(data_clean) # adjusts for survey design
+# if (!require("ipumsr")) stop("Reading IPUMS data into R requires the ipumsr package.
+#                              It can be installed using the following command: install.packages('ipumsr')")
+# ddi <- read_ipums_ddi("/Users/juliakostin/Desktop/Fall 2026/Stat 1560/usa_00003.xml")
+# data <- read_ipums_micro(ddi)
+# 
+# # handle census data
+# data_clean <- clean_census(data)
+# demo_state <- estimate_sample(data_clean) # adjusts for survey design
 
 # PUBLIC CENSUS DATA LOADING: USE THIS IF YOU ARE NOT PARIS OR JULIA
-# demo_state <- read.csv('data/demo_state')
+demo_state <- read.csv('data/demo_state')
 
 votes <- read.csv('data/voter-turnout-count.csv') # voting data
 voters <- read.csv('data/possible-voter-count.csv') # eligible voters
