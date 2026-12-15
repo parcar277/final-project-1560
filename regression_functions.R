@@ -5,6 +5,7 @@
 #' @param mult power multiplier on the standard error (2.8 is 80% power at alpha = .05)
 #' @return named list: mde_per_unit (in outcome units per 1 unit of var),
 #'         mde_per_sd (in outcome units per 1 SD of var)
+#'         
 mde_for <- function(model, data, mult = 2.8) {
   # checks
   if (!inherits(model, "fixest")) {
@@ -28,9 +29,10 @@ mde_for <- function(model, data, mult = 2.8) {
 #' @param rhs right-hand side as a string
 #' @param data data frame
 #' @param weights NULL for unweighted, or a one-sided formula such as ~VEP
-#' @return model as a fixest object
+#' @return model
+#' 
 fit_twfe <- function(outcomes, rhs, data, weights = NULL) {
-  # checks
+  # input checks
   if (missing(outcomes) || length(outcomes) == 0 || anyNA(outcomes) || any(outcomes == "")) {
     stop("Provide at least one valid outcome variable.")
   }
@@ -58,19 +60,17 @@ fit_twfe <- function(outcomes, rhs, data, weights = NULL) {
       paste(missing_vars, collapse = ", ")
     )
   }
-  
   feols(fml, data = data, weights = weights, vcov = ~State)
 }
 
 #' @description How is COVI related to turnout?
 #' Compares (1) an unweighted baseline, where every state-year counts equally,
 #' with (2) VEP-weighted models, where larger eligible populations count more,
-#' for three outcomes: overall turnout (votes / VEP), registration rate
-#' (registered / VEP), and conditional turnout (votes / registered).
+#' for three outcomes: overall turnout, registration rate, and conditional turnout.
 #' All models use state and year fixed effects and state-clustered errors.
 #' @param turnout data frame produced by clean_df()
-#' @return list with models (named list of fixest models), table (etable
-#'         output), and mde (minimum detectable effect of the baseline model)
+#' @return list with models, table of models, and mde
+#'         
 simple_regression <- function(turnout) {
   # checks
   required_vars <- c("State", "Year", "Turnout", "COVI", "Registration", "cond_turnout", "VEP")
@@ -108,6 +108,7 @@ simple_regression <- function(turnout) {
 #' @param extra_vars character vector of controls added on top of mid_vars in
 #'        the final model 
 #' @return list with models and table
+#' 
 full_regression <- function(turnout_full, dep_var = "Turnout", mid_vars = NULL, extra_vars) {
   # checks for valid variable inputs
   missing_vars <- setdiff(c(mid_vars, extra_vars), names(turnout_full))
@@ -151,6 +152,7 @@ full_regression <- function(turnout_full, dep_var = "Turnout", mid_vars = NULL, 
 #' @param data dataset used
 #' @param modify modification made for counterfactual scenario
 #' @return dataframe with simulated turnout and turnout_difference
+#' 
 run_scenario <- function(model, data, modify) {
   out <- modify(data)
   out$simulated_turnout <- predict(model, newdata = out)
@@ -158,7 +160,12 @@ run_scenario <- function(model, data, modify) {
   out
 }
 
-# KEEPING OR NO? IS THIS EVEN WHAT I WANTED ORIGINALLY? add documentation
+#' @description summarizes gaps between baseline and predictions with weighted mean
+#' @param data dataset used
+#' @param gap outcome variable for which the gap is measured
+#' @param by by which factor is the data grouped; default year
+#' @param weight what is the weight used in weighted mean; default is VEP
+#' 
 summarise_gaps <- function(data, gap, by = "Year", weight = "VEP") {
   data %>%
     group_by(across(all_of(by))) %>%
@@ -167,8 +174,7 @@ summarise_gaps <- function(data, gap, by = "Year", weight = "VEP") {
               .groups = "drop")
 }
 
-#' @description Robustness checks for the COVI-turnout relationship (all models
-#' VEP-weighted, with state and year fixed effects and state-clustered errors):
+#' @description Robustness checks for the COVI-turnout relationship
 #'  1. baseline
 #'  2. No COVID election year
 #'  3. baseline on the lead-COVI sample 
@@ -176,6 +182,7 @@ summarise_gaps <- function(data, gap, by = "Year", weight = "VEP") {
 #'     turnout, so its coefficient should be near zero
 #' @param turnout data frame 
 #' @return list with models and table
+#' 
 robustness_check <- function(turnout) {
   turnout <- turnout %>%
     arrange(State, Year) %>%

@@ -16,5 +16,18 @@ tests.R contains the tests for this project.
 How to Run:
 Running source("main.R") will provide all necessary outputs.
 
+Organization:
+main.R contains the following segments:
+1. Importation, Cleaning, and Merging of Data
+2. Exploratory Data Analysis: Heatmap of relative voter turnout, scatterplots of change in COVI, 
+  and robustness check (COVID impact and placebo test)
+4. Simple Regression: Table of four two-way fixed effects (state and year) models that 
+  compares the three dependent variables with COVI
+  weighted conditional registration vs. COVI
+5. Full Regression: Two-way fixed effect models weighted by VEP of the three outcome variables 
+  using the census data as covariates (sex, race, educational attainment, employment status, and median income)
+6. Counterfactuals
+7. Simulation
+
 Outputs:
 All outputs can be found in the results folder.

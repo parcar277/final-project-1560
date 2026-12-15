@@ -2,6 +2,7 @@
 #'  voting-aged citizens, 
 #' @param data census dataset
 #' @return data_clean
+#' 
 clean_census <- function(data){
   # removes rows that contain census codes for invalid inputs
   data_clean <- data %>%
@@ -56,6 +57,7 @@ clean_census <- function(data){
 #'    and weighted median for income
 #' @param census dataset
 #' @return survey-design adjusted census data with one row for each state-year
+#' 
 estimate_sample <- function(census){
   options(survey.lonely.psu = "adjust")
   # creates survey and cluster ids
@@ -102,6 +104,7 @@ estimate_sample <- function(census){
 #' @param votes data frame with number of votes cast per state per election
 #' @param covi data frame with cost of voting score per state per election
 #' @return return clean merged data frame
+#' 
 clean_df <- function(voters, votes, covi){
   votes <- votes %>%
     filter(Year %in% years,  # only keep 5 target years
