@@ -1,17 +1,20 @@
 # 1560 Final Project
 
-Project compares voter turnout for the presidential elections from 2008 to 2024 with each state’s election accessibility, using racial demographics, educational attainment, and median income as covariates.
-
-Our Questions:
-1. Do you have recommendations about how we can increase modularity?
-2. What sorts of tests do you recommend we add?
+Project compares voter turnout for the presidential elections from 2008 to 2024 with each state’s election accessibility, using sex, race, educational attainment, employment status, and median income as covariates.
 
 Data:
-All data is in the data folder of this repository. For the census data, please uncomment the code labeled PUBLIC CENSUS DATA LOADING and comment out the PRIVATE CENSUS DATA LOADING. The file is too large to commit to GitHub, so we have uploaded only a subset. 
+All data is in the data folder of this repository. 
+demo-state contains the fully processed census data (cleaned and adjusted for survey design). The full census data was too large, but we also included a subset called census.csv. 
 
 Files:
-main.R contains all the data importation and cleaning. It runs functions that exist in functions.R. Please run functions.R first, and then main.R. The current main outputs come from regression_one(), regression_two(), and robustness_check(). 
+clean_functions.R contains functions that clean and merge the provided datasets and adjusts the census for survey design.
+regression-functions.R contains functions that run regression analysis, makes predictions, and checks the robustness of the data.
+simulation.R contains the simulation function.
+main.R contains the full script.
+tests.R contains the tests for this project. 
 
-Next, please go to election_sim.R and run all that code, including the duplicate importation and cleaning (we are still working on merging). This contains more regression analysis and our simulation code at the end.
+How to Run:
+Running source("main.R") will provide all necessary outputs.
 
-We are still working on finalizing up our outputs.
+Outputs:
+All outputs can be found in the results folder.

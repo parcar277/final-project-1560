@@ -49,7 +49,7 @@ turnout <- clean_df(voters, votes, covi)
 # 2. EXPLORATORY DATA ANALYSIS - should i save these outputs??
 # ------------------------------------------------------------------------------
 # plot turnout relative to national average per state-year
-turnout %>%
+turnout_plot <- turnout %>%
   group_by(Year) %>%
   mutate(gap = Turnout - weighted.mean(Turnout, VEP)) %>%
   ungroup() %>%
@@ -60,9 +60,11 @@ turnout %>%
   labs(title = "Turnout Relative to the National Average",
        x = "Election Year") +
   theme_minimal()
+turnout_plot
+# ggsave("data/relative_turnout.png", turnout_plot)
 
 # plot turnout vs COVI
-turnout %>%
+change_plot <- turnout %>%
   arrange(State, Year) %>%
   group_by(State) %>%
   mutate(dTurnout = Turnout - lag(Turnout),
@@ -78,12 +80,13 @@ turnout %>%
   labs(title = "Change in Turnout vs. Change in COVI",
        x = "Change in COVI", y = "% Change in Turnout") +
   theme_minimal()
+# ggsave("data/change_plot", change_plot)
 
 # run a robustness check: whether the main estimate holds up when we change the specification
 rc <- robustness_check(turnout)
 ggcoefplot(rc$models, keep = "COVI") + theme(legend.position = "bottom")
 rc$table
-saveRDS(rc, file = file.path("results", "robustness_check"))
+# saveRDS(rc, file = file.path("results", "robustness_check"))
 
 # ------------------------------------------------------------------------------
 # 3. SIMPLE REGRESSION
@@ -93,7 +96,7 @@ saveRDS(rc, file = file.path("results", "robustness_check"))
 r1 <- simple_regression(turnout)
 r1$table
 r1$mde$mde_per_sd # minimum detectable effect
-saveRDS(r1, file = file.path("results", "simple_regression"))
+# saveRDS(r1, file = file.path("results", "simple_regression"))
 
 # ------------------------------------------------------------------------------
 # 4. FULL REGRESSION
@@ -119,9 +122,9 @@ r3$table
 r4 <- full_regression(panel, dep_var = "cond_turnout", mid_vars = c("employed", "college"), 
                       extra_vars = c("white", "female", "med_income"))
 r4$table
-saveRDS(r2, "results/turnout_results.rds")
-saveRDS(r3, "results/registration_results.rds")
-saveRDS(r4, "results/conditional_turnout_results.rds")
+# saveRDS(r2, "results/turnout_results.rds")
+# saveRDS(r3, "results/registration_results.rds")
+# saveRDS(r4, "results/conditional_turnout_results.rds")
 
 
 # ------------------------------------------------------------------------------
