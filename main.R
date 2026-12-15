@@ -24,7 +24,7 @@ years <- c(2008, 2012, 2016, 2020, 2024)
 # ------------------------------------------------------------------------------
 
 # We uploaded cleaned census data because the file was too big to publish. 
-# the below code is demonstrative; do not run.
+# The below code is demonstrative; do not run.
 
 # if (!require("ipumsr")) stop("Reading IPUMS data into R requires the ipumsr package.
 #                              It can be installed using the following command: install.packages('ipumsr')")
@@ -35,7 +35,7 @@ years <- c(2008, 2012, 2016, 2020, 2024)
 # data_clean <- clean_census(data)
 # demo_state <- estimate_sample(data_clean) # adjusts for survey design
 
-# PUBLIC CENSUS DATA LOADING: USE THIS IF YOU ARE NOT PARIS OR JULIA
+# PUBLIC CENSUS DATA LOADING
 demo_state <- read.csv('data/demo_state')
 
 votes <- read.csv('data/voter-turnout-count.csv') # voting data
@@ -125,7 +125,6 @@ r4$table
 # saveRDS(r2, "results/turnout_results.rds")
 # saveRDS(r3, "results/registration_results.rds")
 # saveRDS(r4, "results/conditional_turnout_results.rds")
-
 
 # ------------------------------------------------------------------------------
 # 5. EXAMPLE SCENARIOS

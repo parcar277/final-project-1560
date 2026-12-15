@@ -14,6 +14,8 @@ library(survey)
 #' @param n_sim number of simulations to run
 #' @param treatment_var name of the variable being treated
 #' @param treatment amount added to treatment_var (same units as the variable)
+#' @param state1 allows user to select states in data set
+#' @param year1 allows user to select states in data set
 simulate_to <- function(reg_model, past_data, n_sim, treatment_var, treatment, 
                         state1 = NULL, year1 = NULL) {
   
@@ -66,8 +68,8 @@ simulate_to <- function(reg_model, past_data, n_sim, treatment_var, treatment,
     year = past_data$Year,
     mean_turnout = rowMeans(simulations),
     sd_turnout = apply(simulations, 1, sd),
-    lower_CI = apply(simulations, 1, quantile, 0.025),
-    upper_CI = apply(simulations, 1, quantile, 0.975))
+    lower_CI = apply(simulations, 1, quantile, 0.025, na.rm = TRUE),
+    upper_CI = apply(simulations, 1, quantile, 0.975, na.rm = TRUE))
   
   ###################################
   ###################################
@@ -95,15 +97,14 @@ simulate_to <- function(reg_model, past_data, n_sim, treatment_var, treatment,
   comparative_plot <- NULL
   
   if (!is.null(state1)) {
-    comparative_plot <- ggplot(compared_turnout, aes(x = factor(year), y = turnout, fill = turnout_which)) +
+    comparative_plot <- ggplot(compared_turnout, aes(x = factor(year), y = turnout, 
+                                                     fill = turnout_which)) +
       geom_col(position= "dodge") +
       facet_wrap(~state) +
-      
       labs(title = "Actual v. simulated turnout", 
            x = "Election year", 
            y = "Turnout", 
            fill = "Turnout Type") +
-      
       theme_minimal()
   }
   
