@@ -180,7 +180,7 @@ robustness_check <- function(turnout) {
   turnout <- turnout %>%
     arrange(State, Year) %>%
     group_by(State) %>%
-    mutate(covi_lead = if_else(lead(Year) == Year + 4, lead(COVI), NA_real_)) %>%
+    mutate(covi_lead = if_else(lead(Year) == Year + 4, lead(COVI), NA)) %>%
     ungroup()
   lead_sample <- filter(turnout, !is.na(covi_lead))
   

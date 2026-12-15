@@ -1,5 +1,6 @@
 install.packages("ipumsr")
 install.packages("readxl")
+library(MASS)
 library(ggfixest)
 library(dplyr)
 library(tidyverse)
@@ -9,7 +10,6 @@ library(ggplot2)
 library(fixest)
 library(ipumsr)
 library(survey)
-library(MASS)
 
 source("clean_functions.R")
 source("regression_functions.R")
@@ -42,7 +42,7 @@ votes <- read.csv('data/voter-turnout-count.csv') # voting data
 voters <- read.csv('data/possible-voter-count.csv') # eligible voters
 covi <- read_excel("data/COVI Values 1996-2024 website.xlsx") # cost of voting data
 
-# combine the two voting data sets in a function in functions.R
+# combine the voting data sets in a function in functions.R
 turnout <- clean_df(voters, votes, covi) 
 
 # ------------------------------------------------------------------------------
@@ -87,7 +87,7 @@ rc$table
 saveRDS(rc, file = file.path("results", "robustness_check"))
 
 # COVID event study
-es <- covid_event_study(panel)
+es <- covid_event_study(turnout)
 ggiplot(es$models) + theme(legend.position = "bottom")
 etable(es$models)
 saveRDS(es, file = file.path("results", "COVID_event_study"))
@@ -103,7 +103,7 @@ r1$mde$mde_per_sd # minimum detectable effect
 saveRDS(r1, file = file.path("results", "simple_regression"))
 
 # ------------------------------------------------------------------------------
-# 3. FULL REGRESSION
+# 4. FULL REGRESSION
 # ------------------------------------------------------------------------------
 
 # combine census and turnout data
@@ -132,37 +132,34 @@ saveRDS(r4, "results/conditional_turnout_results.rds")
 
 
 # ------------------------------------------------------------------------------
-# 3. WHAT DO I CALL THIS SECTION
+# 5. EXAMPLE SCENARIOS
 # ------------------------------------------------------------------------------
 
 model2 <- full_regression(panel, extra_vars = c("med_income", "college", "employed"))
 
-# COUNTERFACTUAL SCENARIOS - are these for testing the simulation?
+# COUNTERFACTUAL SCENARIOS
 m2 <- model2$models[["Controls"]] 
 panel$baseline_turnout <- predict(m2, newdata = panel)
-panel$change <- panel$Turnout - panel$baseline_turnout   # observed vs. fitted
-plot(panel$change)
+panel$change <- panel$Turnout - panel$baseline_turnout
 
-# what are we actually doing with these?
 covi_plus_one <- run_scenario(m2, panel, function(d) mutate(d, COVI = COVI + 1))
 covi_all_equal <- run_scenario(m2, panel, function(d) mutate(d, COVI = 2.2))
-income_level_rises <- run_scenario(m2, panel, function(d) mutate(d, med_income = med_income * 1.6))
+income_level_rises <- run_scenario(m2, panel, 
+                                   function(d) mutate(d, med_income = med_income * 1.6))
 employment_up_3pts <- run_scenario(m2, panel, function(d) mutate(d, employed = employed + 3))
 
-# determine what to do with this
 summarise_gaps(income_level_rises, "turnout_diff", by = "Year")
 
 
 # ------------------------------------------------------------------------------
-# 4. WRITE THE CODE TO RUN THE SIMULATION
+# 6. SIMULATION CODE
 # ------------------------------------------------------------------------------
 
 results <- simulate_to(reg_model = m2, past_data = panel, n_sim  = 1000,
                        treatment_var = "employed", treatment = 3, 
-                       state1 = c("Mississippi", "Connecticut")) # +3 percentage points employed
+                       state1 = c("Mississippi", "Connecticut")) 
 
 results$turnout_summary
 results$comparative_plot
-# not the best format for output; maybe do the iplot graph?
 
 
