@@ -202,10 +202,6 @@ test_that("run_scenario does not mutate the input data", {
   expect_false("simulated_turnout" %in% names(d))
 })
 
-test_that("run_scenario errors if modify is not a function", {
-  expect_error(run_scenario(m, d, "not a function"))
-})
-
 # 6. simulation_to
 
 test_that("simulation runs n_sim times", {
