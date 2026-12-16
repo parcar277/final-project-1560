@@ -15,6 +15,7 @@ tests.R contains the tests for this project.
 
 How to Run:
 Running source("main.R") will provide all necessary outputs.
+tests.R should be run separately in the same manner.
 
 Organization:
 main.R contains the following segments:
@@ -31,3 +32,6 @@ main.R contains the following segments:
 
 Outputs:
 All outputs can be found in the results folder.
+
+Group Work:
+We both decided to use political data. Julia found the cost of voting rankings, and Paris found the election turnout datasets and the census data. Julia thought of fitting fixed effect regression models, while Paris worked on simulating election outputs. All other tasks were jointly completed.
