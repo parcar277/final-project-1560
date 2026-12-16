@@ -3,8 +3,9 @@
 Project compares voter turnout for the presidential elections from 2008 to 2024 with each state’s election accessibility, using sex, race, educational attainment, employment status, and median income as covariates.
 
 Data:
-All data is in the data folder of this repository. 
-demo-state contains the fully processed census data (cleaned and adjusted for survey design). The full census data was too large, but we also included a subset called census.csv. 
+Cost of Voting Index Data: COVI Values 1996-2024 website (xlsx) from https://costofvotingindex.com/data
+Voter Turnout and Registration Data: State-by-State from https://statesunited.org/resources/voter-turnout-since-2000/
+demo-state contains the fully processed census data (cleaned and adjusted for survey design). The full census data was too large and was from a customized data set from IPUMS, but we also included a subset called census.csv. 
 
 Files:
 clean_functions.R contains functions that clean and merge the provided datasets and adjusts the census for survey design.
