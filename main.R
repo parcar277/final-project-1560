@@ -143,6 +143,7 @@ income_level_rises <- run_scenario(m2, panel,
                                    function(d) mutate(d, med_income = med_income * 1.6))
 employment_up_3pts <- run_scenario(m2, panel, function(d) mutate(d, employed = employed + 3))
 
+summarise_gaps(covi_plus_one, "turnout_diff", by = "Year")
 summarise_gaps(income_level_rises, "turnout_diff", by = "Year")
 
 
@@ -151,15 +152,15 @@ summarise_gaps(income_level_rises, "turnout_diff", by = "Year")
 # ------------------------------------------------------------------------------
 results_all_states <- simulate_to(reg_model = m2, past_data = panel, n_sim = 1000,
                        treatment_var = "med_income", treatment = 1500) 
-
 results_all_states$turnout_summary
 results_all_states$comparative_plot
 
 results_two_states <- simulate_to(reg_model = m2, past_data = panel, n_sim = 1000,
                        treatment_var = "employed", treatment = 3, 
                        state1 = c("MS", "CT"), year1 = c(2008, 2012, 2016)) 
-
 results_two_states$turnout_summary
 results_two_states$comparative_plot
+# saveRDS(results_all_states, "results/simulation_all_states.rds")
+# saveRDS(results_two_states, "results/simulation_two_states.rds")
 
 
